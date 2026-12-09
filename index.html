@@ -11,6 +11,8 @@
     <script>
       /* Heat 2: тема до першого кадру, щоб не блимало. Вибір: auto | dark | light (src/theme.js). */
       (function () { try { var p = localStorage.getItem('askme_theme_v1'); var t = p === 'light' || p === 'dark' ? p : (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); document.documentElement.setAttribute('data-theme', t); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'light' ? '#fbf3ef' : '#0a0710'); } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); } })();
+      /* «Побачення / Вечірка»: вигляд Пари або Компанії до першого кадру (src/ui/sky.js, lookApply). */
+      (function () { var a = 'pair'; try { a = localStorage.getItem('askme_look_aud_v1') === 'crew' ? 'crew' : 'pair'; } catch (e) {} document.documentElement.setAttribute('data-aud', a); })();
     </script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -41,6 +43,7 @@
     <div class="bg-room" aria-hidden="true">
       <i class="glow glow-a"><i class="h h-easy"></i><i class="h h-mid"></i><i class="h h-deep"></i></i><i class="glow glow-b"><i class="h h-easy"></i><i class="h h-mid"></i><i class="h h-deep"></i></i><i class="glow glow-c"></i>
       <i class="veil"></i>
+      <canvas class="sky"></canvas>
       <div class="grain"></div>
     </div>
     <div id="root"></div>

@@ -5,6 +5,7 @@
 // В тестах модуль підставляється в код app.jsx, тому з React — лише React.useState тощо (без деструктуризації).
 import React from 'react';
 import { INTRO } from '../content/intro.js';
+import { ILLOS } from '../ui/illos.js';
 
 export const INTRO_MS = 6500; // скільки триває одна історія
 export const INTRO_SEEN_KEY = 'askme_intro_seen_v1';
@@ -21,8 +22,8 @@ const INTRO_TONE = { hello: 'rose', depth: 'ember', turn: 'rose', tod: 'hot', to
 // ---- ілюстрації історій (анімуються лише transform і opacity; кінцевий кадр — осмислений, тож при «зменшенні руху» видно саме його) ----
 const ArtHello = ({ ui }) => (
     <div className="ia ia-hello" aria-hidden="true">
-        <div className="ia-rings"><i /><i /><i /></div>
-        <div className="ia-heart"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg></div>
+        {/* 3D-ілюстрація «Побачення» (Пара) або «Вечірка» (Компанія) — за вибраним виглядом (html[data-aud]) */}
+        <div className="ia-hero" dangerouslySetInnerHTML={{ __html: ILLOS[typeof document !== 'undefined' && document.documentElement.getAttribute('data-aud') === 'crew' ? 'hero-crew' : 'hero-pair'] }} />
         <span className="ia-bub b1">?</span><span className="ia-bub b2">!</span><span className="ia-bub b3">…</span><span className="ia-bub b4">?</span>
         <div className="ia-word font-display">ASK<span>ME</span></div>
     </div>

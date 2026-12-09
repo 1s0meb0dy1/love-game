@@ -2,6 +2,17 @@ import './styles.css';
 import './app.jsx';
 import { registerSW } from 'virtual:pwa-register';
 import { inGameHash } from './update.js';
+import { skyStart } from './ui/sky.js';
+import { ILLO_DEFS } from './ui/illos.js';
+
+// «Побачення / Вечірка»: живий фон (сердечка або конфеті) і спільні градієнти й фільтр для 3D-ілюстрацій
+try {
+  skyStart(document.querySelector('.bg-room .sky'));
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  defs.setAttribute('class', 'illo-defs'); defs.setAttribute('aria-hidden', 'true'); defs.setAttribute('focusable', 'false');
+  defs.innerHTML = ILLO_DEFS; // статичний рядок із модуля, без даних користувача
+  document.body.appendChild(defs);
+} catch (e) { /* фон — прикраса: без нього гра працює */ }
 
 // установлений застосунок (старий iOS «На початковий екран» або оболонка Capacitor): клас is-app прибирає віньєтку фону
 try { if (window.navigator.standalone === true || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) document.documentElement.classList.add('is-app'); } catch (e) {}

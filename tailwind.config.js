@@ -26,7 +26,8 @@ export default {
         },
         rose: {
           50: 'rgb(var(--r-50) / <alpha-value>)', 100: 'rgb(var(--r-100) / <alpha-value>)', 200: 'rgb(var(--r-200) / <alpha-value>)', 300: 'rgb(var(--r-300) / <alpha-value>)', 400: 'rgb(var(--r-400) / <alpha-value>)',
-          500: '#ff4d6d', 600: '#dc2a52', 700: '#b8173f', 800: '#8f1634', 900: '#5e1024', 950: '#3a0a17',
+          500: 'rgb(var(--rose-rgb) / <alpha-value>)', 600: 'rgb(var(--r-600) / <alpha-value>)', 700: 'rgb(var(--r-700) / <alpha-value>)', // акцент аудиторії (styles.css, html[data-aud])
+          800: '#8f1634', 900: '#5e1024', 950: '#3a0a17',
         },
       },
     },

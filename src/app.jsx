@@ -29,6 +29,8 @@ import { aiAsk } from './ai/client.js';
 import { themeGetPref, themeSetPref, themeApply, themeWatch } from './ui/theme.js';
 import { EVENING_MOOD_IDS, EVENING_MOODS, buildEvening, softenTail, chapterAt, eveningSave, eveningLoad, eveningDeckKey, rescueDeck, limitsSave, limitsLoad, applyLimits } from './ui/evening.js';
 import { IntroStories, introShouldShow, introMarkSeen, introReplayLabel } from './intro/stories.jsx';
+import { lookApply } from './ui/sky.js';
+import { ILLOS } from './ui/illos.js';
 const ReactDOM = { ...ReactDOMAll, createRoot };
 
 // Рання ініціалізація мови (щоб t() працювала ще до монтування React): вибір людини з localStorage, а на першому вході — мова пристрою.
@@ -1555,6 +1557,9 @@ i18nSetLang(readStoredLang());
             // Аудиторія колоди: 'couple' = пара (couple + both), 'group' = компанія (лише both). Гравець обирає сам.
             const [audienceMode, setAudienceMode] = useState('couple');
             const audienceAllows = (q) => audienceMode === 'group' ? (q.audience !== 'couple') : true;
+            // «Побачення / Вечірка»: вигляд (кольори, фон, ілюстрації) іде за тим, хто грає — Пара чи Компанія
+            const lookAud = !profile ? null : screen === 'session_created' ? (eveAudience || ((profile.players || []).length > 2 ? 'group' : 'couple')) : (evening ? evening.aud : audienceMode);
+            useEffect(() => { if (lookAud) lookApply(lookAud); }, [lookAud]); // без сесії лишається вигляд, збережений на пристрої
             const [gameMode, setGameMode] = useState('normal'); const [gameQuestions, setGameQuestions] = useState([]); const [currentIndex, setCurrentIndex] = useState(0); const [maxReachedIndex, setMaxReachedIndex] = useState(0); const [turnHistory, setTurnHistory] = useState({}); const [answeredCount, setAnsweredCount] = useState(0); const [completedAllFlag, setCompletedAllFlag] = useState(false); const [showEndGameConfirm, setShowEndGameConfirm] = useState(false);
             const [turnPopup, setTurnPopup] = useState({ open: false, spinning: false, highlight: 'guy', winner: null, candidates: [] }); const rouletteTimeoutsRef = useRef([]);
             const [aiType, setAiType] = useState('situation'); const [aiContent, setAiContent] = useState(''); const [isAiTyping, setIsAiTyping] = useState(false); const typingIntervalRef = useRef(null); const aiRequestRef = useRef({ id: 0, controller: null });
@@ -2233,7 +2238,7 @@ i18nSetLang(readStoredLang());
                         )}
                         <div className="pg-side">
                         <div className="flex flex-col gap-2">
-                            <button type="button" disabled={!(settings.timerOn || settings.punishOn)} onClick={startFromPregame} className="btn-primary w-full">{tr("Начать игру")}</button>
+                            <button type="button" disabled={!(settings.timerOn || settings.punishOn)} onClick={startFromPregame} className="btn-primary is-beat w-full">{tr("Начать игру")}</button>
                             {!(settings.timerOn || settings.punishOn) && <p role="alert" className="inline-error"><span aria-hidden="true" className="inline-error-i">!</span><span>{tr("Включите хотя бы одно усложнение: таймер или наказания.")}</span></p>}
                         </div>
                         {strip}
@@ -3333,7 +3338,7 @@ i18nSetLang(readStoredLang());
                                 <div className="w-full flex flex-col gap-3">
                                     {EVENING_MOOD_IDS.map((id, i) => (
                                         <button key={id} type="button" onClick={() => startEvening(id, aud)} className={`mood-card mood-${id}`} style={{ '--i': i }}>
-                                            <span className="mood-ico" aria-hidden="true">{id === 'deep' ? <Icons.MoodDeep /> : id === 'close' ? <Icons.MoodClose /> : <Icons.MoodEasy />}</span>
+                                            <span className="mood-ill" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ILLOS[(aud === 'group' ? 'crew-' : 'pair-') + id] }} />
                                             <span className="mood-body"><span className="mood-t">{tr(EVE_MOOD_TEXT[id].t)}</span><span className="mood-d">{tr(EVE_MOOD_TEXT[id].d)}</span>
                                                 <span className="mood-ch" aria-label={tf("{v0} главы", { v0: EVENING_MOODS[id].chapters.length })}>{EVENING_MOODS[id].chapters.map(c => <i key={c.key} className={`ch-${c.key}`}>{tr(EVE_CH_NAME[c.key])}</i>)}</span></span>
                                             <span className="mood-go" aria-hidden="true"><Icons.Next /></span>
@@ -3438,7 +3443,7 @@ i18nSetLang(readStoredLang());
                                             <button type="button" onClick={addPlayerField} className="btn-dashed w-full"> <Icons.Plus /> {tr("Добавить игрока")} </button>
                                         )}
                                         {playersError && <p className="ui-error text-center">{playersError}</p>}
-                                <button type="submit" className="btn-primary w-full flex items-center justify-center gap-2 mt-2"> {tr("Начать вечер")} <Icons.Next /> </button>
+                                <button type="submit" className="btn-primary is-beat w-full flex items-center justify-center gap-2 mt-2"> {tr("Начать вечер")} <Icons.Next /> </button>
                                     </form>
                                 ) : (
                                     <form onSubmit={handleRestoreBySessionId} className="w-full flex flex-col gap-4 text-left fade-in">
@@ -4063,7 +4068,7 @@ if (screen === 'mode_select') {
                                         {hasSavedGame && profile && ( <button type="button" onClick={() => handleResumeSavedGame()} className="btn-secondary w-full flex items-center justify-center gap-2"><Icons.Resume /> {tr("Продолжить игру")} <span className="text-xs font-semibold text-zinc-400">{tr("· вопрос")} {(profile.savedGame.currentIndex || 0) + 1}</span></button> )}
                                         {hasTodPause && ( <button type="button" onClick={() => todResumePause()} className="btn-secondary w-full flex items-center justify-center gap-2"><Icons.Resume /> {tr("Продолжить игру")} <span className="text-xs font-semibold text-zinc-400">{"· " + tr("Правда или действие")}</span></button> )}
                                         <div className="flex flex-col">
-                                            <button type="button" onClick={handleStartClick} disabled={!profile} aria-disabled={!!startBlock && !isAdmin ? 'true' : undefined} aria-describedby={startBlock ? 'start-hint' : undefined} className={`w-full ${profile ? 'btn-primary' : 'btn-secondary opacity-60 cursor-not-allowed'}`} > <Icons.Play /> {!profile ? tr("Введите имена для игры") : hasPaused ? tr("Начать новую игру") : tr("Начать игру")} </button>
+                                            <button type="button" onClick={handleStartClick} disabled={!profile} aria-disabled={!!startBlock && !isAdmin ? 'true' : undefined} aria-describedby={startBlock ? 'start-hint' : undefined} className={`w-full ${profile ? 'btn-primary is-beat' : 'btn-secondary opacity-60 cursor-not-allowed'}`} > <Icons.Play /> {!profile ? tr("Введите имена для игры") : hasPaused ? tr("Начать новую игру") : tr("Начать игру")} </button>
                                             <div id="start-hint" aria-live="polite">{startBlock && ( <p key={startErrTick} role={startErrTick ? 'alert' : undefined} className={`inline-error ${startErrTick ? 'shake' : ''}`}><span aria-hidden="true" className="inline-error-i">!</span><span>{startBlock}{isAdmin ? tr(" Тестовый режим доступен и без выбора.") : ''}</span></p> )}</div>
                                             {profile && ( <p className="mt-3.5 text-center text-xs text-zinc-500">{tr("ID сессии:")} <span className="font-semibold text-zinc-300 select-all">{profile.sessionId}</span></p> )}
                                         </div>
@@ -4106,7 +4111,7 @@ if (screen === 'mode_select') {
 
                 return (
                     <div className="safe-screen w-full flex flex-col justify-between fade-in relative z-10">
-                        <div className="fixed top-0 left-0 right-0 h-1 bg-white/[0.04] z-30"><div className="h-full bg-rose-600 transition-all duration-300" style={{ width: `${progressPercent}%` }}></div></div>
+                        <div className="fixed top-0 left-0 right-0 h-1 bg-white/[0.04] z-30"><div className="prog-fill h-full transition-all duration-300" style={{ width: `${progressPercent}%` }}></div></div>
 
                         <GameHeader onBack={() => { SoundFX.click(); setShowEndGameConfirm(true); }} onMenu={() => { SoundFX.warn(); setShowEndGameConfirm(true); }} muted={isMuted} onMute={toggleMute} lang={lang} onLang={changeLang} />
                         {((live.room && liveCount > 1) || (isAdmin && gameMode === 'test')) && (
