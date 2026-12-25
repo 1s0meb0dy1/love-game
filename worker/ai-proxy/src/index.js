@@ -1,13 +1,14 @@
 // ASK ME — проксі ШІ-підказок на Cloudflare Workers.
 // Ключ Gemini зберігається тут як секрет (wrangler secret put GEMINI_API_KEY) і ніколи не потрапляє в браузер.
-// Відповідь іде потоком (text/plain), тож гравець бачить текст за ~1 с. Порядок: моделі з GEMINI_MODELS по черзі → Groq (якщо задано
+// Відповідь іде потоком (text/plain), тож гравець бачить текст за ~1 с. Порядок: моделі з GEMINI_MODELS → Groq (якщо задано
 // GROQ_API_KEY) → Workers AI (прив'язка AI) → Pollinations (якщо задано POLLINATIONS_KEY) → кеш попередніх відповідей на це ж питання. Вміст запитів не логуються.
 import { buildPrompt, cleanAiRequest } from '../../../src/ai/prompts.js';
 
-const DEFAULT_MODELS = 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-flash-latest';
+const DEFAULT_MODELS = 'gemini-3.5-flash-lite';
 const DEFAULT_GROQ = 'openai/gpt-oss-120b';
 const DEFAULT_WORKERS_AI = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-const FIRST_BYTE_MS = 5000;   // скільки чекати першого шматка від моделі, перш ніж іти до наступної
+const HEDGE_MS = 2500;        // якщо модель стільки мовчить, паралельно питаємо наступну, а цю не обриваємо: відповідає перша, що озветься
+const SILENT_MS = 5000;       // модель, що мовчить довше, вважаємо збійною й на 20 с ставимо в кінець черги
 const DEADLINE_MS = 9000;     // за цей час проксі має почати відповідь (браузер чекає 12 с), інакше віддає кеш
 const TOTAL_MS = 30000;       // стеля на одну модель
 const MAX_BODY = 8192;        // найбільше тіло запиту в байтах: справжній запит гри значно коротший
@@ -108,13 +109,44 @@ const failCode = (msg) => {
   return [code, why].filter(Boolean).join(' ') || 'error';
 };
 
-// чекаємо перший непорожній шматок: якщо модель мовчить — виняток, і беремо наступну
-const withFirstChunk = async (stream, ms) => {
-  const reader = stream.getReader(); let timer;
-  const first = await Promise.race([reader.read(), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('first-byte timeout')), ms); })]).finally(() => clearTimeout(timer));
+// чекаємо перший непорожній шматок: порожня відповідь — виняток, і беремо наступну модель
+const withFirstChunk = async (stream) => {
+  const reader = stream.getReader(); const first = await reader.read();
   if (first.done || !first.value || !first.value.length) throw new Error('empty' + (stream.info && stream.info.why ? ' ' + stream.info.why : ''));
-  return new ReadableStream({ start(ctl) { ctl.enqueue(first.value); }, async pull(ctl) { const r = await reader.read(); if (r.done) ctl.close(); else ctl.enqueue(r.value); }, cancel() { reader.cancel(); } });
+  return new ReadableStream({ start(ctl) { ctl.enqueue(first.value); }, async pull(ctl) { const r = await reader.read(); if (r.done) ctl.close(); else ctl.enqueue(r.value); }, cancel() { return reader.cancel(); } });
 };
+
+// Перегони зі зсувом: помилка — одразу наступна модель, мовчання HEDGE_MS — наступна паралельно з цією. Перший, хто дав текст, перемагає,
+// решту обриваємо. Повертає { label, stream, ac } або null, якщо до deadline не відповів ніхто; причини збоїв додає у fails.
+const raceChain = (chain, deadline, fails) => new Promise((resolve) => {
+  const live = new Map(); let next = 0, done = false, hedge;
+  const finish = (win) => {
+    if (done) return; done = true; clearTimeout(hedge); clearTimeout(stop);
+    for (const [label, { ac, at }] of live) {
+      if (win && win.label === label) continue;
+      if (Date.now() - at >= SILENT_MS) cooldown.set(label, Date.now() + pauseFor('timeout'));
+      fails.push(label + ':timeout'); ac.abort();
+    }
+    resolve(win);
+  };
+  const stop = setTimeout(() => finish(null), deadline - Date.now()); // страхує й від сервісу, що не реагує на abort
+  const startNext = () => {
+    clearTimeout(hedge); if (done) return;
+    if (next >= chain.length) { if (!live.size) finish(null); return; }
+    const [label, attempt] = chain[next++]; const ac = new AbortController(); live.set(label, { ac, at: Date.now() });
+    hedge = setTimeout(startNext, HEDGE_MS);
+    (async () => withFirstChunk(await attempt(ac.signal)))().then((stream) => {
+      if (done) { stream.cancel().catch(() => {}); return; }
+      cooldown.delete(label); finish({ label, stream, ac });
+    }, (e) => {
+      if (done) return;
+      live.delete(label); ac.abort(); const msg = String(e && e.message || e);
+      const pause = pauseFor(msg); if (pause) cooldown.set(label, Date.now() + pause);
+      fails.push(label + ':' + failCode(msg)); startNext();
+    });
+  };
+  startNext();
+});
 
 export default {
   async fetch(request, env, ctx) {
@@ -138,24 +170,14 @@ export default {
     const chain = [...gemini, ['groq', (signal) => groqStream(env, p, signal)], ['workers-ai', () => workersAiStream(env, p)], ['pollinations', (signal) => pollinationsStream(env, p, signal)]];
     const started = Date.now();
     const fails = []; // коди помилок без вмісту запиту — для заголовка X-AI-Fail (діагностика)
-    for (const [label, attempt] of byHealth(chain, started)) {
-      const left = DEADLINE_MS - (Date.now() - started);
-      if (left < 700) { fails.push('deadline'); break; }
-      const ac = new AbortController(); const kill = setTimeout(() => ac.abort(), TOTAL_MS);
-      try {
-        // заголовки й перший шматок мають прийти за відведений час, інакше обриваємо запит і йдемо далі
-        const budget = Math.min(FIRST_BYTE_MS, left); const hdr = setTimeout(() => ac.abort(), budget);
-        const stream = await withFirstChunk(await attempt(ac.signal), budget).finally(() => clearTimeout(hdr));
-        cooldown.delete(label);
-        const [toClient, toCache] = stream.tee();
-        // повну відповідь кладемо в кеш (випадковий слот) — запас на випадок, коли всі моделі недоступні
-        ctx.waitUntil(new Response(toCache).text().then(t => { clearTimeout(kill); if (t.trim().length > 20) return caches.default.put(cacheUrl(key, Math.floor(Math.random() * CACHE_SLOTS)), new Response(t, { headers: { 'Cache-Control': 'max-age=2592000' } })); }).catch(() => {}));
-        return new Response(toClient, { headers: { ...headers, 'X-AI-Source': 'live', 'X-AI-Model': label } });
-      } catch (e) {
-        clearTimeout(kill); ac.abort(); const msg = String(e && e.message || e);
-        const pause = pauseFor(msg); if (pause) cooldown.set(label, Date.now() + pause);
-        fails.push(label + ':' + failCode(msg));
-      }
+    const win = await raceChain(byHealth(chain, started), started + DEADLINE_MS, fails);
+    if (win) {
+      const kill = setTimeout(() => win.ac.abort(), TOTAL_MS);
+      const [toClient, toCache] = win.stream.tee();
+      // повну відповідь кладемо в кеш (випадковий слот) — запас на випадок, коли всі моделі недоступні
+      ctx.waitUntil(new Response(toCache).text().then(t => { if (t.trim().length > 20) return caches.default.put(cacheUrl(key, Math.floor(Math.random() * CACHE_SLOTS)), new Response(t, { headers: { 'Cache-Control': 'max-age=2592000' } })); }).catch(() => {}).finally(() => clearTimeout(kill)));
+      // X-AI-Fail і при успіху: видно, які моделі пропущено й чому
+      return new Response(toClient, { headers: { ...headers, 'X-AI-Source': 'live', 'X-AI-Model': win.label, ...(fails.length ? { 'X-AI-Fail': fails.join('; ').slice(0, 700) } : {}) } });
     }
     const off = Math.floor(Math.random() * CACHE_SLOTS); // зсув один на весь цикл, інакше слоти перевіряються не всі
     for (let i = 0; i < CACHE_SLOTS; i++) { const hit = await caches.default.match(cacheUrl(key, (i + off) % CACHE_SLOTS)); if (hit) return new Response(hit.body, { headers: { ...headers, 'X-AI-Source': 'cache' } }); }
