@@ -944,6 +944,8 @@ export const EN = {
   "Тип карточки": "Card type",
   "Уровень карточки": "Card level",
   "Текст карточки": "Card text",
+  "«Имя»": "“Name”",
+  "Имя случайного игрока подставит игра, если написать в тексте:": "The game will fill in a random player’s name if you type:",
   "Вопрос, на который нужно ответить честно": "A question you’ll need to answer honestly",
   "Задание, которое нужно выполнить": "A challenge you’ll need to do",
   "Фильтр по типу": "Type filter",

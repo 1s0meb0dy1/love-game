@@ -5,6 +5,7 @@
 import React from 'react';
 import { TOD_STARTER } from '../content/tod-cards.js';
 import { TOD_TYPES, TOD_LEVELS, TOD_TEXT_MAX, todCleanCard, todGroupCards, todNewId, todCardText, todNumbers } from './model.js';
+import { TOD_SLOT_TOKEN, todPlainCard } from './target.js';
 import { TOD_TITLES } from '../content/tod-banter.js';
 import { TOD_TRUTH_LIMIT, todTruthRun, todTruthLocked } from './engine.js';
 import { t as tr, tf, getLang } from '../i18n.js';
@@ -24,6 +25,9 @@ const TodLevelMark = ({ level, count, ui }) => (
     {typeof count === 'number' && <span className="tod-lvl-n">{' '}· {count}</span>}
   </h3>
 );
+
+// підказка під полем тексту: як вставити імʼя випадкового гравця (src/tod/target.js)
+const TodSlotHint = ({ ui }) => <p className="ui-hint">{todTx(ui, 'Имя случайного игрока подставит игра, если написать в тексте:')} <strong>{TOD_SLOT_TOKEN[getLang()] || TOD_SLOT_TOKEN.ru}</strong></p>;
 
 // строка карточки в списках (архив и админка): сверху номер и метка «скрыта», ниже текст, у владельца — две кнопки на всю ширину.
 // onEdit(card) открывает страницу правки, onToggle(card) скрывает или возвращает карточку
@@ -60,7 +64,7 @@ export const TodArchive = ({ ui, cards, tab, isAdmin, onManage, onEdit, onToggle
         <section key={lv} className="space-y-3">
           <TodLevelMark ui={ui} level={lv} count={groups[lv].length} />
           <div className="flex flex-col divide-y divide-white/[0.08] border-y border-white/10">
-            {groups[lv].map(c => <TodRow key={c.id} ui={ui} c={c} num={nums[c.id]} text={todCardText(c, getLang())} isAdmin={isAdmin} busy={busyId} onEdit={onEdit} onToggle={onToggle && flip} />)}
+            {groups[lv].map(c => <TodRow key={c.id} ui={ui} c={c} num={nums[c.id]} text={todPlainCard(todCardText(c, getLang()), tr('«Имя»'))} isAdmin={isAdmin} busy={busyId} onEdit={onEdit} onToggle={onToggle && flip} />)}
           </div>
         </section>
       ))}
@@ -172,7 +176,7 @@ export const TodAdmin = ({ ui, cards, source, isAdmin, onSave, onSeed, onBack, o
                       <div key={lv} className="flex flex-col gap-2">
                         <TodLevelMark level={lv} count={items.length} />
                         <div className="rounded-[20px] border border-white/10 bg-white/[0.04] divide-y divide-white/[0.06] overflow-hidden px-4">
-                          {items.map(c => <TodRow key={c.id} ui={ui} c={c} num={nums[c.id]} text={todCardText(c, getLang())} isAdmin onEdit={onEdit} onToggle={toggle} busy={rowBusy} />)}
+                          {items.map(c => <TodRow key={c.id} ui={ui} c={c} num={nums[c.id]} text={todPlainCard(todCardText(c, getLang()), tr('«Имя»'))} isAdmin onEdit={onEdit} onToggle={toggle} busy={rowBusy} />)}
                         </div>
                       </div>
                     );
@@ -258,6 +262,7 @@ export const TodEdit = ({ ui, cards, id, isAdmin, defaults, onSave, onBack }) =>
                 {err ? <span className="ui-error" role="alert">{err}</span> : <span></span>}
                 <span className="ui-hint mt-1.5 flex-shrink-0 tabular-nums">{fmText.length} / {TOD_TEXT_MAX}</span>
               </div>
+              <TodSlotHint ui={ui} />
             </div>
             {existing && (
               <div className="flex flex-col gap-2">
@@ -345,6 +350,7 @@ const TodMine = ({ ui, list, onAdd, onDel }) => {
               {err ? <span className="ui-error" role="alert">{err}</span> : <span></span>}
               <span className="ui-hint mt-1.5 flex-shrink-0 tabular-nums">{text.length} / {TOD_TEXT_MAX}</span>
             </div>
+            <TodSlotHint ui={ui} />
           </div>
           <button type="button" onClick={submit} className="btn-secondary w-full"><ui.Icons.Plus /> {todTx(ui, 'Добавить карточку')}</button>
           <p className="ui-hint">{todTx(ui, 'Карточки хранятся только на этом устройстве и нигде не публикуются. На других устройствах сессии их текст не виден — читает автор. За текст отвечаете вы: не пишите то, что унижает людей или нарушает закон.')}</p>
