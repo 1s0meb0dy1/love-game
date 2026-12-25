@@ -12,7 +12,7 @@ export const CONNECT_HOSTS = [
 ];
 
 // хеші інлайн-скриптів сторінки: виконаються лише вони, вставлений ззовні скрипт браузер заблокує
-export const inlineScriptHashes = (html) => [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)]
+export const inlineScriptHashes = (html) => [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script[^>]*>/gi)]
   .map(([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`);
 
 export const buildCsp = (html) => [
