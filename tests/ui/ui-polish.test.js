@@ -32,7 +32,7 @@ const toast = () => D.querySelector('.toast-layer .toast');
   T('стиль выделения перебивает базовый .btn-tile (селектор :root .btn-tile.is-on)', /:root \.topic-pill-active, :root \.btn-tile\.is-on \{/.test(html));
   await click('Пара', 300);
   // ---------- названия тем ----------
-  const names = [...D.querySelectorAll('.tile span.truncate')].map(s => s.className);
+  const names = [...D.querySelectorAll('.tile .topic-t')].map(s => s.className);
   T('названия тем на главной — 13 px (text-[13px]), число вопросов и значок не сжимаются', names.length === 14 && names.every(c => c.includes('text-[13px]')) && [...D.querySelectorAll('.tile')].every(t => t.querySelector('span.flex-shrink-0')));
 
   // ---------- линия над подвалом: где есть, где нет ----------
