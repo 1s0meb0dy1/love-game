@@ -22,7 +22,7 @@ const game = (r) => { const e = Object.entries(r.body).find(([k]) => k.startsWit
   w.close();
   B.w.eval(B.code); await sleep(2200);
   T('после перезапуска есть кнопка «Продолжить игру»', !!B.btns().find(b => /Продолжить игру/.test(b.textContent)));
-  await B.click('Продолжить игру', 700); await B.click('К вопросу', 600).catch(() => {});
+  await B.click('Продолжить игру', 700); for (let i = 0; i < 30 && B.D.title !== 'Игра — ASK ME'; i++) await sleep(100); /* кімната в цьому тесті відповідає 404: застосунок перепитує її ще раз і лише тоді відкриває партію */ await B.click('К вопросу', 600).catch(() => {});
   T('партия продолжена с 15-го вопроса', /15\s*\/\s*\d+/.test(B.D.body.textContent.replace(/\s+/g, ' ')) && B.D.title === 'Игра — ASK ME');
   T('пока пройдено 14 вопросов (< 15) в аналитику ничего не ушло', bReqs.filter(r => r.method === 'PATCH').length === 0);
   // 15-й вопрос: отвечает первый, потом второй, потом «Далее» к 16-му
