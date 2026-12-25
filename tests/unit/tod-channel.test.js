@@ -54,6 +54,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   db.seed(todRoomOf('l_bad3'), [], { ver: 5, by: 'x', t: 1, status: 'active', ids: 7, st: { a: 1 } });
   const bad3 = await A.read('l_bad3', { deck: true });
   T('испорченные ids/st (не JSON, неверные типы, индексы за пределами) -> read даёт null для испорченной части, не бросает', bad1 && bad1.deck === null && bad1.state === null && bad2.deck === null && bad2.state === null && bad2.status === '' && bad3.deck === null && bad3.state === null);
+  T('gid возвращается, даже если состояние не прошло проверку; для мусора — пустая строка', bad2.gid === 'g1' && bad1.gid === '' && bad3.gid === '' && lite.gid === 'g1');
+  // ход другого устройства попал между запросами одного чтения: новое состояние под старой ver — можно (перечитается), старое под новой ver — нельзя (застрянет)
+  { const r2 = { ...r1, seq: r1.seq + 1 }; let raced = false; const oldVer = (await A.readVer(ROOM));
+    const slow = todChannel({ baseUrl: 'https://db.test', deviceId: 'devC', now: () => clock, verNext: L.liveVerNext, verStart: L.liveVerStart, alive: L.liveAlive, fetch: async (url, opts) => { const r = await req(url, opts); if (!raced) { raced = true; await B.send(ROOM, r2, oldVer); } return r; } });
+    const mid = await slow.read(ROOM, { knownDeck: deck }); const nowVer = await A.readVer(ROOM);
+    T('ход между запросами чтения: старое состояние не выдаётся под новой ver', raced && nowVer > oldVer && mid.ver === oldVer && mid.state.seq === r2.seq);
+    T('opts.ver: версия берётся из вызова, повторного запроса /ver нет', (await A.read(ROOM, { knownDeck: deck, ver: 7 })).ver === 7);
+    await A.send(ROOM, r1, nowVer); }
   T('read пустой комнаты -> null', (await A.read('l_nothing', { deck: true })) === null && (await A.read('l_nothing', {})) === null);
 
   clock += 500; await B.beat(ROOM);

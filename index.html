@@ -2,7 +2,8 @@
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
-    <!-- лише HTTPS: старі http-посилання браузер сам переводить на https; без плагінів і підміни базової адреси -->
+    <!-- лише HTTPS: старі http-посилання браузер сам переводить на https; без плагінів і підміни базової адреси.
+         Під час збірки scripts/csp.mjs замінює цей рядок на повну політику (скрипти лише свої, запити лише до сервісів гри) -->
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests; object-src 'none'; base-uri 'self'">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
