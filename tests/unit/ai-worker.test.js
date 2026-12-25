@@ -56,11 +56,21 @@ const req = (body, origin = 'https://1s0meb0dy1.github.io', method = 'POST') => 
   seen.length = 0; plan = [() => oa('Groq одразу, без чекання на Gemini')];
   r = await W.fetch(req({ type: 'advice', lang: 'uk', question: 'Запобіжник 2' }), { ...env, GROQ_API_KEY: 'gsk_x' }, ctx);
   T('після 429 Gemini наступний запит одразу йде до Groq', (await r.text()) === 'Groq одразу, без чекання на Gemini' && seen.length === 1 && /groq/.test(seen[0].url) && r.headers.get('X-AI-Model') === 'groq');
-  // модель, що мовчить, не з'їдає весь час: проксі обриває її за 5 с і відповідає іншою до 9 с
+  // модель, що мовчить, не з'їдає час: за 2,5 с паралельно питаємо наступну
   fresh(); seen.length = 0; const t0 = Date.now();
   plan = [(() => new Promise(() => {})), () => sse(['Друга модель після мовчазної'])];
   globalThis.fetch = async (url, init) => { seen.push({ url: String(url), body: init && init.body }); const step = plan.shift(); if (!step) return new Response('x', { status: 500 }); const sig = init && init.signal; return Promise.race([step(), new Promise((_, rej) => sig && sig.addEventListener('abort', () => rej(new Error('aborted'))))]); };
   r = await W.fetch(req({ type: 'advice', lang: 'uk', question: 'Мовчазна модель' }), env, ctx);
-  T('мовчазна модель обривається, відповідь іншої вкладається в 9 с', (await r.text()) === 'Друга модель після мовчазної' && Date.now() - t0 < 9000);
+  T('мовчазна модель: за 2,5 с відповідає наступна, у X-AI-Fail видно причину', (await r.text()) === 'Друга модель після мовчазної' && Date.now() - t0 < 3500 && r.headers.get('X-AI-Model') === 'm2' && r.headers.get('X-AI-Fail') === 'm1:timeout');
+  // повільна, але жива модель не обривається: якщо озвалася раніше за запасну, відповідає вона
+  const later = (ms, f) => () => new Promise(ok => setTimeout(() => ok(f()), ms)); const slow = async () => {
+    fresh(); plan = [later(3000, () => sse(['Повільна, але перша'])), later(3000, () => sse(['Запасна']))];
+    const x = await W.fetch(req({ type: 'advice', lang: 'uk', question: 'Повільна модель' }), env, ctx); return (await x.text()) === 'Повільна, але перша' && x.headers.get('X-AI-Model') === 'm1' && !M.cooldown.size;
+  };
+  T('повільна модель не обривається, коли стартувала запасна, і не йде в кінець черги', await slow());
+  // сервіс, що завис і не реагує на abort, не тримає гравця довше за 9 с
+  fresh(); plan = [() => new Response('x', { status: 500 }), () => new Response('x', { status: 500 })]; const t1h = Date.now();
+  r = await W.fetch(req({ type: 'advice', lang: 'uk', question: 'Усе зависло' }), { ...env, AI: { run: () => new Promise(() => {}) } }, ctx);
+  T('завислий сервіс: 503 не пізніше 9 с, далі він у кінці черги', r.status === 503 && Date.now() - t1h < 9500 && /workers-ai:timeout/.test(r.headers.get('X-AI-Fail')) && M.cooldown.has('workers-ai'));
   console.log(res.join('\n')); console.log('--- captured runtime errors: 0'); process.exit(res.some(l => l.startsWith('FAIL')) ? 1 : 0);
 })().catch(e => { console.log(res.join('\n')); console.log('TEST CRASH:', e && e.stack); process.exit(1); });

@@ -6,8 +6,9 @@ compatibility_date = "2026-10-01"
 [vars]
 # сайти, яким дозволено звертатися до проксі (через кому)
 ALLOWED_ORIGINS = "https://1s0meb0dy1.github.io"
-# моделі Gemini по черзі: якщо перша не відповіла за 5 с або видала помилку — пробуємо наступну
-GEMINI_MODELS = "gemini-3.6-flash,gemini-3.5-flash-lite,gemini-flash-latest"
+# моделі Gemini через кому. 25.12.2026: gemini-3.6-flash на безкоштовному рівні мовчала по 5 с майже на кожен запит,
+# тож лишили швидку flash-lite (~1 с); далі за чергою інші сервіси — Groq і Workers AI
+GEMINI_MODELS = "gemini-3.5-flash-lite"
 # запасні безкоштовні ШІ після Gemini: Groq (секрет GROQ_API_KEY) і вбудований Workers AI
 GROQ_MODEL = "openai/gpt-oss-120b"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
