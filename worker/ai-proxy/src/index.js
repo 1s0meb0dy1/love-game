@@ -10,6 +10,7 @@ const DEFAULT_WORKERS_AI = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const FIRST_BYTE_MS = 5000;   // скільки чекати першого шматка від моделі, перш ніж іти до наступної
 const DEADLINE_MS = 9000;     // за цей час проксі має почати відповідь (браузер чекає 12 с), інакше віддає кеш
 const TOTAL_MS = 30000;       // стеля на одну модель
+const MAX_BODY = 8192;        // найбільше тіло запиту в байтах: справжній запит гри значно коротший
 const CACHE_SLOTS = 4;        // скільки різних відповідей на одне питання тримаємо про запас
 
 const corsHeaders = (origin, env) => {
@@ -19,6 +20,9 @@ const corsHeaders = (origin, env) => {
 };
 
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+// у ключ входить усе, що потрапляє в промпт (разом із темою й кількістю гравців), інакше чужий запит з іншою темою підмінив би
+// запасну відповідь для всіх; JSON, а не join('|'), щоб символ «|» у тексті не зліпив два різні запити в один ключ
+const cacheKey = (r) => sha(JSON.stringify([r.type, r.lang, r.question, r.text, r.to, r.category, r.players]));
 const cacheUrl = (key, slot) => `https://askme-ai-cache.invalid/${key}/${slot}`;
 
 // один виклик Gemini у потоковому режимі -> ReadableStream чистого тексту (або виняток, якщо модель не відповіла вчасно)
@@ -29,7 +33,7 @@ const geminiStream = async (env, model, p, signal) => {
   const call = (b) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': String(env.GEMINI_API_KEY).trim() }, body: JSON.stringify(b), signal });
   let res = await call(body);
   if (res.status === 400) { delete body.generationConfig.thinkingConfig; res = await call(body); } // модель без thinkingLevel
-  if (!res.ok || !res.body) { let why = ''; try { const t = await res.text(); const m = t.match(/"message"\s*:\s*"([^"]{0,120})/); why = ' ' + (m ? m[1] : t.slice(0, 80)); } catch (e) {} if (!why.trim()) { const k = String(env.GEMINI_API_KEY || '').trim(); why = ' empty body; key ' + (/^AIza[0-9A-Za-z_-]{35}$/.test(k) ? 'format ok' : 'format bad len ' + k.length); } throw new Error('gemini ' + res.status + why.slice(0, 90)); }
+  if (!res.ok || !res.body) { let why = ''; try { const t = await res.text(); const m = t.match(/"message"\s*:\s*"([^"]{0,120})/); why = ' ' + (m ? m[1] : t.slice(0, 80)); } catch (e) {} throw new Error('gemini ' + res.status + why.slice(0, 90)); }
   const info = { why: '' }; // причина порожньої відповіді (finishReason / blockReason) — для X-AI-Fail
   const out = sseToText(res.body, (j) => { const c = j && j.candidates && j.candidates[0]; const r = (c && c.finishReason) || (j && j.promptFeedback && j.promptFeedback.blockReason); if (r) info.why = r; return (c && c.content && c.content.parts || []).filter(x => !x.thought).map(x => x.text || '').join(''); });
   out.info = info; return out;
@@ -84,6 +88,26 @@ const sseToText = (body, pickText) => {
   }));
 };
 
+// тіло запиту з обмеженням розміру: читаємо потоком і зупиняємось, щойно ліміт перевищено (Content-Length може брехати)
+const readBody = async (request) => {
+  if (Number(request.headers.get('Content-Length')) > MAX_BODY) return null;
+  if (!request.body) return '';
+  const reader = request.body.getReader(); const dec = new TextDecoder(); let size = 0, text = '';
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) return text + dec.decode();
+    size += value.length; if (size > MAX_BODY) { reader.cancel().catch(() => {}); return null; }
+    text += dec.decode(value, { stream: true });
+  }
+};
+
+// причина збою для X-AI-Fail. Заголовок бачить будь-хто, тому назовні йдуть лише код і коротка мітка, а не текст помилки сервісу
+const failCode = (msg) => {
+  const code = (msg.match(/\b[45]\d\d\b/) || [''])[0];
+  const why = /api key|unauthor|permission/i.test(msg) ? 'bad-key' : /quota|rate.?limit|exhaust/i.test(msg) ? 'quota' : /location|region/i.test(msg) ? 'region'
+    : /no key|no binding/.test(msg) ? 'off' : /timeout|abort/i.test(msg) ? 'timeout' : /^empty/.test(msg) ? 'empty' : '';
+  return [code, why].filter(Boolean).join(' ') || 'error';
+};
+
 // чекаємо перший непорожній шматок: якщо модель мовчить — виняток, і беремо наступну
 const withFirstChunk = async (stream, ms) => {
   const reader = stream.getReader(); let timer;
@@ -100,10 +124,12 @@ export default {
     if (!cors) return new Response('forbidden', { status: 403 });
     if (request.method !== 'POST') return new Response('method', { status: 405, headers: cors });
     if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') || 'x' }); if (!success) return new Response('rate', { status: 429, headers: { ...cors, 'Retry-After': '10' } }); }
-    let req; try { req = cleanAiRequest(await request.json()); } catch (e) { req = null; }
+    const raw = await readBody(request).catch(() => '');
+    if (raw === null) return new Response('too large', { status: 413, headers: cors });
+    let req; try { req = cleanAiRequest(JSON.parse(raw)); } catch (e) { req = null; }
     if (!req) return new Response('bad request', { status: 400, headers: cors });
     const p = buildPrompt(req);
-    const key = await sha([req.type, req.lang, req.question, req.text, req.to].join('|'));
+    const key = await cacheKey(req);
     const headers = { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
     const models = String(env.GEMINI_MODELS || DEFAULT_MODELS).split(',').map(s => s.trim()).filter(Boolean);
@@ -128,7 +154,7 @@ export default {
       } catch (e) {
         clearTimeout(kill); ac.abort(); const msg = String(e && e.message || e);
         const pause = pauseFor(msg); if (pause) cooldown.set(label, Date.now() + pause);
-        fails.push(label + ':' + msg.replace(/[^\w .:-]/g, '').slice(0, 110));
+        fails.push(label + ':' + failCode(msg));
       }
     }
     const off = Math.floor(Math.random() * CACHE_SLOTS); // зсув один на весь цикл, інакше слоти перевіряються не всі
