@@ -1584,3 +1584,17 @@ html[data-theme='light'] .btn-tile.diff-pill-1 { background: rgb(var(--glow-1-rg
 @media (min-width: 1024px) { :root .game-head.max-w-xl:not(.lg\:max-w-5xl) { max-width: 42rem; } }
 :root .btn-text { gap: 0.375rem; }
 html[data-theme='light'] .tod-heckle .tod-banter::before { background: #f3e2f3; } html[data-theme='light'] .tod-heckle.is-spicy .tod-banter::before { background: #fbdcdc; }
+/* Вибір «Правда» / «Дія» на телефоні: картки займають усю вільну висоту блока; на планшеті — до 34rem. Вміст по центру, серія крапок біля нижнього краю */
+@media (max-width: 1023.98px) {
+  :root .tod-play-mid > .tod-choose.is-pick { flex: 1 1 auto; max-height: 34rem; }
+  :root .tod-play .tod-choose.is-pick > .grid { flex: 1 1 auto; grid-auto-rows: 1fr; }
+  :root .tod-play .is-pick .tod-pick { height: 100%; gap: 0.625rem; }
+  :root .tod-play .is-pick .tod-pick-ico { margin-top: auto; }
+  :root .tod-play .is-pick .tod-pick-sub { min-height: 2.6em; } /* два рядки: назви обох карток на одній лінії */
+}
+@media (max-width: 1023.98px) and (min-height: 681px) {
+  :root .tod-play .is-pick .tod-pick-ico { font-size: 3.75rem; height: 4rem; margin-bottom: 0.25rem; }
+  :root .tod-play .is-pick .tod-pick-name { font-size: clamp(1.125rem, 5.4vw, 1.5rem); }
+  :root .tod-play .is-pick .tod-pick-sub { font-size: 0.9375rem; }
+}
+@media (max-width: 345px) { :root .tod-play .is-pick .tod-pick-name { font-size: 1rem; } }
