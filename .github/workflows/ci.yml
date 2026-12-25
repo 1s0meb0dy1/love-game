@@ -3,25 +3,24 @@ on:
   push: { branches: [main] }
   pull_request:
   workflow_dispatch:
+# код із pull request отримує лише читання; право публікувати сайт має тільки завдання deploy
 permissions:
   contents: read
-  pages: write
-  id-token: write
+# новий пуш у той самий PR скасовує його попередню перевірку; запуски main не скасовуються, тож PR не може обірвати публікацію
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   rules:
     name: Проверка Firebase Rules в эмуляторе
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 25 }
       - run: npm ci
       - name: Проверка доступа, валидации и удаления данных
         run: npm run test:rules
@@ -30,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -40,12 +40,19 @@ jobs:
       - name: Проверка веса сборки
         run: npm run size
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with: { path: dist }
   deploy:
     name: Публикация на GitHub Pages
     needs: [verify, rules]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
