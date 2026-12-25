@@ -512,7 +512,7 @@ export const TodGame = ({ ui, state, banter, cardText, levelAvail, onAction, onE
     </ul>
   );
   const chooseEl = st.phase === 'choose' && (
-    <div className="tod-choose">
+    <div className="tod-choose is-pick">
       <div className="grid grid-cols-2 gap-3">
         <button type="button" onClick={pickTruth} aria-disabled={locked ? 'true' : undefined} className={`opt-card tod-pick tod-pick-truth ${locked ? 'is-locked' : ''} ${shake ? 'tod-nope' : ''}`} key={'t' + shake}>
           <span aria-hidden="true" className="tod-pick-ico"><TodIco k={locked ? 'lock' : 'truth'} /></span>
