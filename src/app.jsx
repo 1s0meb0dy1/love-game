@@ -24,7 +24,7 @@ import { todBuildDeck, todNext } from './tod/deck.js';
 import { todStart, todApply } from './tod/engine.js';
 import { todPickBanter } from './tod/talk.js';
 import { todTitles } from './tod/titles.js';
-import { TodArchive, TodAdmin, TodEdit, TodLobby, TodGame, TodResults, TodAdultModal } from './tod/screens.jsx';
+import { TodArchive, TodAdmin, TodEdit, TodLobby, TodGame, TodResults, TodPactModal } from './tod/screens.jsx';
 import { todChannel, todRoomOf } from './tod/channel.js';
 import { aiAsk } from './ai/client.js';
 import { themeGetPref, themeSetPref, themeApply, themeWatch } from './ui/theme.js';
@@ -1538,7 +1538,7 @@ i18nSetLang(readStoredLang());
             const [todTab, setTodTab] = useState('classic'); // вкладка «Все вопросы»: classic | truth | dare
             const [todBackTo, setTodBackTo] = useState('app_menu'); // откуда открыта админка карточек (туда ведёт «Назад»)
             // партия «Правда или действие» на этом устройстве: настройки лобби, состояние игры st (движок src/tod/engine.js) и колода; локально не сохраняется
-            const [todCfg, setTodCfg] = useState({ hard: false, tone: 1, mine: false }); const [todGame, setTodGameState] = useState(null); const [todDeck, setTodDeck] = useState(null);
+            const [todCfg, setTodCfg] = useState({ hard: false, tone: 1, mine: false, bankOn: false, bankT: '50', bankD: '100', bankUrl: '' }); const [todGame, setTodGameState] = useState(null); const [todDeck, setTodDeck] = useState(null);
             const todGameRef = useRef(null); const todTapRef = useRef(0); const todDeckRef = useRef(null); todDeckRef.current = todDeck;
             const setTodGame = (st) => { todGameRef.current = st; setTodGameState(st); };
             // синхронизация партии между устройствами: комната канала ('' — партия только на этом устройстве), последняя известная ver, наибольшая записанная ver,
@@ -2371,7 +2371,7 @@ i18nSetLang(readStoredLang());
             };
             // ---- режим «Правда или действие»: запись карточек из админки ----
             const todSetList = (list, source, writeCache) => { todCardsRef.current = list; setTodCards(list); setTodSource(source); if (writeCache) todWriteCache(todCardsEnv.storage, list); };
-            const todUi = { Icons, SoundFX, AppFooter, showToast, showError: showErrorPopup, navigate, SettingSwitch, PopupModal, GameExitDialog, RoomStrip, tr, GameHeader, hdr: { muted: isMuted, onMute: toggleMute, lang, onLang: changeLang } };
+            const todUi = { Icons, SoundFX, AppFooter, showToast, showError: showErrorPopup, navigate, SettingSwitch, PopupModal, GameExitDialog, RoomStrip, tr, GameHeader, QrSvg, hdr: { muted: isMuted, onMute: toggleMute, lang, onLang: changeLang } };
             // ---- режим «Правда или действие»: партия на одном устройстве ----
             const todCardOf = (id) => todCardsRef.current.find(x => x.id === id) || (todIsMine(id) ? todMineRef.current.find(x => x.id === id) : undefined) || todExtraRef.current[id]; // null в todExtra — карточки нет в базе
             const todLevelOf = (id) => { const c = todCardOf(id); return c ? c.difficulty : null; };
@@ -2401,11 +2401,11 @@ i18nSetLang(readStoredLang());
                 return '';
             })();
             const todRandom = (n) => { const a = new Uint32Array(n); try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 4294967296); } return Array.from(a, x => x.toString(36)).join(''); };
-            const todBegin = async () => {
+            const todBegin = async (bank) => {
                 if (todBlock) return;
                 const deck = todBuildDeck(todPool(), { hard: todCfg.hard, seed: todRandom(2).slice(0, 20) });
                 const gid = ('t' + Date.now().toString(36) + todRandom(1)).slice(0, 24);
-                const st = todStart({ players: profile.players, opts: todCfg, gid });
+                const st = todStart({ players: profile.players, opts: { hard: todCfg.hard, tone: todCfg.tone, bank }, gid });
                 todRoomRef.current = ''; todVerRef.current = null; todSentRef.current = 0; todForceRef.current = false;
                 // партия открывается в канале сессии: остальные устройства увидят приглашение; без сети играем на этом устройстве
                 if (liveRoomId) {
@@ -2870,7 +2870,7 @@ i18nSetLang(readStoredLang());
                 };
                 check(); const id = setInterval(check, LIVE_INVITE_MS); return () => { stop = true; clearInterval(id); };
             }, [screen, liveRoomId]);
-            // вход в идущую партию: колода и состояние из канала, проверка числа устройств, при 18+ — предупреждение, затем экран игры
+            // вход в идущую партию: колода и состояние из канала, проверка числа устройств, уговор (и 18+), затем экран игры
             const todJoin = async () => {
                 const room = liveRoomIdRef.current; if (!room || !profile || todJoining) return;
                 setTodJoining(true);
@@ -2884,7 +2884,7 @@ i18nSetLang(readStoredLang());
                         setTodDeck(r.deck); todDeckRef.current = r.deck; setTodGame(r.state); todTapRef.current = Date.now(); setTodInvite(null);
                         ch.beat(room).catch(() => {}); navigate('tod_play');
                     };
-                    if (r.state.opts.hard || r.state.opts.tone === 2) setTodJoinWarn(() => go); else go();
+                    setTodJoinWarn({ go, opts: r.state.opts }); // уговор принимает и тот, кто подключился
                 } catch (e) { showToast(tr('Не удалось подключиться к игре. Проверьте интернет'), 3500, 'warn'); }
                 finally { setTodJoining(false); }
             };
@@ -3719,7 +3719,7 @@ if (screen === 'app_menu') {
                             <button type="button" onClick={() => { SoundFX.click(); todJoin(); }} disabled={todJoining} className="btn-primary btn-sm flex-shrink-0">{todJoining ? tr('Подключаемся…') : tr('Присоединиться')}</button>
                         </div>
                     )}
-                    <TodAdultModal ui={todUi} open={!!todJoinWarn} okLabel={tr("Понятно")} onOk={() => { const go = todJoinWarn; setTodJoinWarn(null); if (go) go(); }} onCancel={() => { SoundFX.click(); setTodJoinWarn(null); }} />
+                    <TodPactModal ui={todUi} joining open={!!todJoinWarn} opts={todJoinWarn ? todJoinWarn.opts : null} onOk={() => { const j = todJoinWarn; setTodJoinWarn(null); if (j) j.go(); }} onCancel={() => { SoundFX.click(); setTodJoinWarn(null); }} />
                 </>
             );
             const todAgain = () => { todLeave(); setTodGame(null); navigate('tod_lobby'); };
@@ -3982,7 +3982,7 @@ if (screen === 'mode_select') {
                                 <span aria-hidden="true" className="w-12 h-12 rounded-xl bg-[rgb(var(--lvl-3-rgb)/0.16)] flex items-center justify-center text-2xl flex-shrink-0 mode-ico text-[color:var(--tint-orchid)]"><Icons.Dice /></span>
                                 <span className="flex-1 min-w-0 flex flex-col gap-1.5">
                                     <span className="font-bold text-sm text-white">{tr("Правда или действие")}</span>
-                                    <span className="text-xs text-zinc-300 leading-relaxed">{tr("Правда, действие и позор за пропуск. 18+")}</span>
+                                    <span className="text-xs text-zinc-300 leading-relaxed">{tr("Правда, действие и позор за пропуск, можно и на деньги. 18+")}</span>
                                 </span>
                             </button>
                             </div>

@@ -2,10 +2,11 @@
 // Функции чистые (входное состояние не меняется), поэтому одно и то же действие на любом устройстве даёт одно и то же состояние.
 // Код события (st.ev) выбирается здесь, а текст подколки — в talk.js: реплики по сети не передаются.
 import { TOD_POOLS, todNext } from './deck.js';
+import { todBankClean } from './bank.js';
 
 const TOD_ST_MAX = 20000; const TOD_LOG_MAX = 30; const TOD_NAME_MAX = 25; const TOD_NUM_MAX = 9999;
 const TOD_PHASES = ['choose', 'level', 'card', 'ended'];
-const todEvKeys = ['turn_start', 'chose_truth', 'chose_dare', 'level_easy', 'level_medium', 'level_hard', 'done', 'done_hard', 'skip_1', 'skip_2', 'skip_3', 'skip_hard', 'redeem', 'same_type_streak', 'easy_only', 'deck_cycle', 'game_end'];
+const todEvKeys = ['turn_start', 'chose_truth', 'chose_dare', 'level_easy', 'level_medium', 'level_hard', 'done', 'done_hard', 'skip_1', 'skip_2', 'skip_3', 'skip_hard', 'swap', 'redeem', 'same_type_streak', 'easy_only', 'deck_cycle', 'game_end'];
 const todLv = ['easy', 'medium', 'hard'];
 
 // «Правда» подряд: после TOD_TRUTH_LIMIT выборов правды одним игроком четвёртая правда недоступна — обязательно «Действие» (серия сбрасывается выбором действия)
@@ -20,10 +21,12 @@ const todCleanName = (s) => String(s).replace(/[<>\u0000-\u001F\u007F]/g, '').tr
 
 export const todStart = ({ players, opts, gid }) => {
   const pl = (Array.isArray(players) ? players : []).slice(0, 10).map(p => ({ id: String((p && p.id) || ''), name: todCleanName((p && p.name) || ''), gender: p && p.gender === 'girl' ? 'girl' : 'guy' }));
+  const bank = todBankClean(opts && opts.bank);
+  // v: 2 — партія на гроші: стара версія гри такий стан відхилить, а не мовчки загубить ціни
   return {
-    v: 1, gid: String(gid || ''), phase: 'choose', turn: 0, pl, type: '', diff: '', card: null, streak: 0, seq: 0,
+    v: bank ? 2 : 1, gid: String(gid || ''), phase: 'choose', turn: 0, pl, type: '', diff: '', card: null, streak: 0, seq: 0,
     ev: { k: 'turn_start', seq: 0, p: 0 }, cur: {},
-    opts: { hard: !!(opts && opts.hard), tone: opts && [0, 1, 2].includes(opts.tone) ? opts.tone : 1 },
+    opts: { hard: !!(opts && opts.hard), tone: opts && [0, 1, 2].includes(opts.tone) ? opts.tone : 1, ...(bank ? { bank } : {}) },
     stat: pl.map(todZeroStat), log: [],
   };
 };
@@ -31,7 +34,7 @@ export const todStart = ({ players, opts, gid }) => {
 const todClone = (st) => JSON.parse(JSON.stringify(st));
 const todNo = (state, reason) => ({ ok: false, state, reason });
 
-// действие -> { ok, state, reason? }. action: { t: 'choose'|'level'|'done'|'skip'|'end', type?, diff?, seq }; ctx = { deck, level(id) }
+// действие -> { ok, state, reason? }. action: { t: 'choose'|'level'|'done'|'skip'|'swap'|'end', type?, diff?, seq }; ctx = { deck, level(id) }
 export const todApply = (state, action, ctx) => {
   if (!state || typeof state !== 'object' || !action || typeof action !== 'object') return todNo(state, 'bad');
   if (action.seq !== state.seq) return todNo(state, 'seq');
@@ -76,6 +79,13 @@ export const todApply = (state, action, ctx) => {
       ev = hard ? 'skip_hard' : 'skip_' + Math.min(st.streak, 3);
     }
     st.phase = 'choose'; st.type = ''; st.diff = ''; st.card = null;
+  } else if (action.t === 'swap') {
+    // «інший гравець проти»: дія замінюється карткою того самого рівня без пропуску й штрафу — платять лише за власну відмову.
+    // gone — картку прибрали з бази, тексту на пристрої немає: таку правду теж міняють безкоштовно
+    if (st.phase !== 'card' || !st.card || (st.card.pool === 'truth' && action.gone !== true)) return todNo(state, 'phase');
+    const r = todNext(deck, st.cur, st.card.pool); if (!r) return todNo(state, 'empty');
+    if (r.id === st.card.id) return todNo(state, 'empty');
+    st.cur = r.cur; st.card = { ...st.card, id: r.id }; ev = r.cycled ? 'deck_cycle' : 'swap';
   } else if (action.t === 'end') {
     st.phase = 'ended'; ev = 'game_end';
   } else return todNo(state, 'bad');
@@ -98,7 +108,7 @@ const todCleanStat = (s) => {
 
 export const todSanitize = (raw, deck) => {
   try {
-    if (!todIsObj(raw) || raw.v !== 1 || typeof raw.gid !== 'string' || raw.gid.length > 40) return null;
+    if (!todIsObj(raw) || ![1, 2].includes(raw.v) || typeof raw.gid !== 'string' || raw.gid.length > 40) return null;
     if (!Array.isArray(raw.pl) || raw.pl.length < 2 || raw.pl.length > 10) return null;
     const pl = []; for (const p of raw.pl) { if (!todIsObj(p) || typeof p.id !== 'string' || p.id.length > 40 || typeof p.name !== 'string') return null; pl.push({ id: p.id, name: todCleanName(p.name), gender: p.gender === 'girl' ? 'girl' : 'guy' }); }
     const n = pl.length;
@@ -121,12 +131,13 @@ export const todSanitize = (raw, deck) => {
       cur[pool] = { round: pos.round, i: pos.i };
     }
     const o = raw.opts; if (!todIsObj(o) || typeof o.hard !== 'boolean' || ![0, 1, 2].includes(o.tone)) return null;
+    const bank = raw.v === 2 ? todBankClean(o.bank) : null; if ((raw.v === 2) !== !!bank) return null; // v: 2 — лише з правильним банком
     if (!Array.isArray(raw.stat) || raw.stat.length !== n) return null;
     const stat = raw.stat.map(todCleanStat); if (stat.some(s => !s)) return null;
     if (!Array.isArray(raw.log)) return null;
     const log = raw.log.slice(-TOD_LOG_MAX).filter(x => Array.isArray(x) && x.length === 3 && todInt(x[0], 0, n - 1) && TOD_POOLS.includes(x[1]) && typeof x[2] === 'string' && x[2].length <= 16).map(x => x.slice());
-    return { v: 1, gid: raw.gid, phase: raw.phase, turn: raw.turn, pl, type: raw.type, diff: raw.diff, card, streak: raw.streak, seq: raw.seq,
-      ev: { k: e.k, seq: e.seq, p: e.p }, cur, opts: { hard: o.hard, tone: o.tone }, stat, log };
+    return { v: raw.v, gid: raw.gid, phase: raw.phase, turn: raw.turn, pl, type: raw.type, diff: raw.diff, card, streak: raw.streak, seq: raw.seq,
+      ev: { k: e.k, seq: e.seq, p: e.p }, cur, opts: { hard: o.hard, tone: o.tone, ...(bank ? { bank } : {}) }, stat, log };
   } catch (err) { return null; }
 };
 

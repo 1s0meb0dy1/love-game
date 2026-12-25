@@ -56,7 +56,7 @@ const card = async (p) => { await settle(p); for (let k = 0; k < 4 && /війн/
   }
   await go(p, '#/more'); await snap(p, 'm-more');
   await go(p, '#/mode'); await snap(p, 'm-mode');
-  await go(p, '#/tod'); await click(p, /Почати гру/); if (await p.getByRole('button', { name: /Нам є 18/ }).count()) await click(p, /Нам є 18/); await snap(p, 'm-tod-choose');
+  await go(p, '#/tod'); await click(p, /Почати гру/); await click(p, /Угоду прийнято|Нам є 18/); await snap(p, 'm-tod-choose');
   await p.context().close();
 
   // телефон, «Світанок»
@@ -71,7 +71,7 @@ const card = async (p) => { await settle(p); for (let k = 0; k < 4 && /війн/
   p = await start(b, 1440, 900);
   await toMood(p); await snap(p, 'd-mood');
   await p.locator('.mood-close').click(); await wait(p, 2000); await card(p); await snap(p, 'd-game');
-  await go(p, '#/tod'); await click(p, /Почати гру/); if (await p.getByRole('button', { name: /Нам є 18/ }).count()) await click(p, /Нам є 18/); await click(p, /Правда/); await snap(p, 'd-tod');
+  await go(p, '#/tod'); await click(p, /Почати гру/); await click(p, /Угоду прийнято|Нам є 18/); await click(p, /Правда/); await snap(p, 'd-tod');
   await go(p, '#/about'); await snap(p, 'd-about');
   await b.close();
 })();

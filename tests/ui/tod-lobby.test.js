@@ -7,14 +7,17 @@ const done = (A) => { errs.push(...A.errors); A.close(); };
   try {
     let A = await boot();
     const modeCard = A.btn('Правда или действие');
-    T('на экране режимов есть карточка «Правда или действие»', A.hashNow() === '#/mode' && !!modeCard && modeCard.className.includes('opt-card') && A.text().includes('позор за пропуск. 18+'));
+    T('на экране режимов есть карточка «Правда или действие»', A.hashNow() === '#/mode' && !!modeCard && modeCard.className.includes('opt-card') && A.text().includes('позор за пропуск, можно и на деньги. 18+'));
     await A.toLobby();
     T('лобби: адрес #/tod, заголовок, оба игрока в списке', A.hashNow() === '#/tod' && A.D.title === 'Правда или действие — ASK ME' && [...A.D.querySelectorAll('main li')].map(li => li.textContent).join('|').includes('Макс') && A.text().includes('Аня'));
     const tone = (t) => A.btns().find(b => b.textContent.trim() === t && b.hasAttribute('aria-pressed'));
     const sw = () => A.D.querySelector('button[role="switch"][aria-label="Жёсткие 18+"]');
     T('по умолчанию тон «Мягкий» выбран (aria-pressed), «Жёсткие 18+» выключены', tone('Мягкий').getAttribute('aria-pressed') === 'true' && tone('Выкл').getAttribute('aria-pressed') === 'false' && sw() && sw().getAttribute('aria-checked') === 'false');
     await A.press('Начать игру', 500);
-    T('«Начать игру» без предупреждения запускает игру: #/tod/play', A.hashNow() === '#/tod/play' && A.D.title === 'Игра — Правда или действие — ASK ME' && A.heading() === 'Ход игрока: Макс');
+    const pact = A.text().includes('Уговор перед игрой') && A.text().includes('Играешь — значит, выполняешь всё, что выпадет') && !A.text().includes('Игра для взрослых');
+    T('перед мягкой игрой — уговор без предупреждения 18+, игра ещё не началась', pact && A.hashNow() === '#/tod');
+    await A.press('Уговор принят, начать', 500);
+    T('«Уговор принят, начать» запускает игру: #/tod/play', A.hashNow() === '#/tod/play' && A.D.title === 'Игра — Правда или действие — ASK ME' && A.heading() === 'Ход игрока: Макс');
     done(A);
 
     A = await boot(); await A.toLobby();
@@ -101,7 +104,7 @@ const done = (A) => { errs.push(...A.errors); A.close(); };
     T('украинский интерфейс: карточка режима на экране режимов переведена', !!A.btn('Правда чи дія') && A.text().includes('ганьба за пропуск'));
     await A.press('Правда чи дія', 500);
     T('украинский интерфейс: лобби и кнопка старту переведены', A.hashNow() === '#/tod' && !!A.btn('Почати гру') && A.text().includes('Підколки') && !A.text().includes('Начать игру'));
-    await A.press('Почати гру', 500); await A.sleep(520); await A.press('Правда', 450);
+    await A.press('Почати гру', 500); await A.press('Угоду прийнято, почати', 500); await A.sleep(520); await A.press('Правда', 450);
     T('украинский интерфейс: экран ходу и подколка переведены', A.heading().startsWith('Хід гравця:') && !!A.btn('Відповів(ла)') && !!A.banter() && !/[ыэъё]/i.test(A.banter()));
     done(A);
   } catch (e) { T('сценарий выполнился без исключений: ' + (e && e.message), false); }

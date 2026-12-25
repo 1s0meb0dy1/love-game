@@ -64,7 +64,7 @@ const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
     await A.press('Отмена', 300);
     await A.sleep(800); await A.press('Действие', 900); await A.tap([...A.D.querySelectorAll('button.tod-lvl')].find(b => !b.disabled), 1000);
     const acts = [...A.D.querySelectorAll('.tod-actions > button')].map(b => norm(b.textContent));
-    T('карточка: «Пропустить» слева, «Выполнено» справа', acts.length === 2 && /Пропустить/.test(acts[0]) && /Выполнено/.test(acts[1]));
+    T('карточка: «Пропустить» слева, «Выполнено» справа, ниже — бесплатная замена', acts.length === 3 && /Заменить/.test(acts[2]) && /Пропустить/.test(acts[0]) && /Выполнено/.test(acts[1]));
     done(A);
 
     A = await boot({ names: ['Макс', 'Аня'], hash: '#/tod' }); await A.startGame();

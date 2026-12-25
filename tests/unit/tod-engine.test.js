@@ -4,7 +4,7 @@ const res = []; const T = (n, c) => res.push((c ? 'PASS ' : 'FAIL ') + n);
 const finish = () => { console.log(res.join('\n')); console.log('--- captured runtime errors: 0'); process.exit(res.some(l => l.startsWith('FAIL')) ? 1 : 0); };
 const NAMES = ['todBuildDeck', 'todStart', 'todApply', 'todSanitize', 'todStStr', 'todTruthLocked', 'todTruthRun', 'TOD_TRUTH_LIMIT'];
 let M = null;
-try { M = loadTod(['tod/model.js', 'tod/deck.js', 'tod/engine.js'], NAMES); } catch (e) { T('модуль src/tod/engine.js загружается: ' + (e && e.message), false); finish(); }
+try { M = loadTod(['tod/model.js', 'tod/deck.js', 'tod/bank.js', 'tod/engine.js'], NAMES); } catch (e) { T('модуль src/tod/engine.js загружается: ' + (e && e.message), false); finish(); }
 const { todBuildDeck, todStart, todApply, todSanitize, todStStr, todTruthLocked, todTruthRun, TOD_TRUTH_LIMIT } = M;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 

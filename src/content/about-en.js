@@ -3,7 +3,7 @@
 // Тест `tests/unit/content.test.js` перевіряє, що структура всіх версій збігається і в англійському тексті немає кирилиці.
 export const ABOUT_EN = {
   version: '1.0',
-  updated: '2026-10-30',
+  updated: '2026-12-25',
 
   hero: {
     title: 'Honest conversations for couples and groups',
@@ -68,7 +68,7 @@ export const ABOUT_EN = {
     { id: 'invite', group: 'together', icon: '🔗', title: 'Invite by link and QR', short: 'Friend scans the code and they\'re in.',
       more: 'There\'s an "Invite" button in the menu. It shows a QR code and link: just scan the code with a camera or open the link — no sign-up needed.' },
     { id: 'tod', group: 'play', icon: '🎲', title: 'Truth or Dare', short: 'Separate mode for groups: pick a question or a dare.',
-      more: 'Everyone takes turns choosing "Truth" or "Dare" at three levels. "Truth" — no more than three times in a row, then a dare is required. Dares can be skipped, but skips count: in the results — "Hall of Shame" and good titles. Spicy cards and sharp jabs — 18+ only and turned on separately. Play on one phone or several at once.' },
+      more: 'Everyone takes turns choosing "Truth" or "Dare" at three levels. "Truth" — no more than three times in a row, then a dare is required. Dares can be skipped, but skips count: in the results — "Hall of Shame" and good titles. If you like, a skip costs money and the bravest player takes the pot. Spicy cards and sharp jabs — 18+ only and turned on separately. Play on one phone or several at once.' },
     { id: 'archive', group: 'play', icon: '🗂️', title: 'Doesn\'t repeat', short: 'Answered questions go to the archive.',
       more: 'Played it — the question goes to the archive and won\'t come up again. You can bring it back anytime. You can pause a session and pick up later from the same spot.' },
     { id: 'nosignup', group: 'private', icon: '🙈', title: 'No sign-up or ads', short: 'No email, no password, no banners.',
@@ -88,7 +88,9 @@ export const ABOUT_EN = {
     items: [
       { icon: '💬', title: 'Truth or Dare', text: 'On your turn, choose "Truth" — an honest answer to a question — or "Dare" — a challenge at three levels: easy, medium, and hard.' },
       { icon: '🔒', title: 'Truth — no more than three times in a row', text: 'Picked truth three times in a row — on the fourth turn, only "Dare" is open. So nobody hides in safe questions.' },
-      { icon: '🐔', title: 'Skipping is shameful', text: 'You can skip a dare, but the turn stays with you, and the skip goes to the "Hall of Shame" in the results — next to the good titles.' },
+      { icon: '🤝', title: 'If you\'re in, you do it', text: 'The deal before the start: agree to play, and you do whatever comes up. Can\'t? Skip, but with shame.' },
+      { icon: '🐔', title: 'Skipping is shameful', text: 'The turn stays with you, and the skip goes to the "Hall of Shame" in the results — next to the good titles.' },
+      { icon: '💰', title: 'Play for money', text: 'Set a price for skipping a truth and a dare. Fines add up to a shared pot, and whoever skips least takes it. You settle up between yourselves, for example with a monobank jar: the game never takes money.' },
       { icon: '😏', title: 'Host jabs', text: 'The host comments under the card: gentle jabs or sharp ones — your choice. They can be turned off completely.' },
       { icon: '🔞', title: '18+ turned on separately', text: 'Spicy cards and sharp tone are off by default and turned on after a warning. Custom cards are stored only on your device.' },
     ],
@@ -111,7 +113,7 @@ export const ABOUT_EN = {
     { q: 'How many people can play?', a: 'From two to {players}. On multiple phones at once — as many devices as players you added to the session (max {devices}).' },
     { q: 'What if I lose the link?', a: 'The session can be opened both by link and by the 8-digit ID — it\'s written on the main screen under the "Start playing" button. If the session is closed everywhere and you lost both the link and ID, recovery is impossible — that\'s why the data is safe. Just start a new one.' },
     { q: 'Who is this game for?', a: 'For adults: the game has questions on intimate topics. You can only play from 18 and only with the consent of all participants.' },
-    { q: 'What is Truth or Dare mode?', a: 'A separate mode for groups: on your turn you pick truth (question) or dare (challenge). Truth can be picked no more than three times in a row, skipping goes to the "Hall of Shame". Spicy cards and sharp jabs — 18+ only and off by default.' },
+    { q: 'What is Truth or Dare mode?', a: 'A separate mode for groups: on your turn you pick truth (question) or dare (challenge). Truth can be picked no more than three times in a row, skipping goes to the "Hall of Shame", and when you play for money it also costs the price you set. Spicy cards and sharp jabs — 18+ only and off by default.' },
     { q: 'Can you skip a question?', a: 'Yes, anytime. In Challenge mode, skipping may result in a funny penalty — you decide by turning it on or not.' },
     { q: 'How do I delete my data?', a: 'Menu → "Players & session" → "Delete my data". Everything the game stores about your session in the cloud and on the device will be erased.' },
   ],

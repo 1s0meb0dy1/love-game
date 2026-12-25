@@ -5,7 +5,7 @@ const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const btn = (E, t) => E.btns().find(b => norm(b.textContent).includes(t) && !b.disabled);
 const press = async (E, t, ms = 450) => { const b = btn(E, t); if (!b) throw new Error('нет кнопки «' + t + '» | ' + txt(E).slice(0, 160)); b.dispatchEvent(new E.w.MouseEvent('click', { bubbles: true })); await sleep(ms); };
 const onPlay = (E) => E.w.location.hash === '#/tod/play' && /Ход игрока:/.test(norm((E.D.querySelector('main h2') || {}).textContent));
-const startTod = async (E) => { await press(E, 'Начать игру', 600); if (btn(E, 'Нам есть 18, начать')) await press(E, 'Нам есть 18, начать', 1200); };
+const startTod = async (E) => { await press(E, 'Начать игру', 600); const ok = ['Нам есть 18, начать', 'Уговор принят, начать'].find(t => btn(E, t)); if (ok) await press(E, ok, 1200); };
 const BUSY = 'В сессии уже идёт другая партия. Играем на этом устройстве';
 
 (async () => {

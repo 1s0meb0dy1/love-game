@@ -12,10 +12,10 @@ const cardText = (E) => { const c = E.D.querySelector('.tod-flip-in p'); return 
 const onPlay = (E) => E.w.location.hash === '#/tod/play' && /Ход игрока:/.test(heading(E));
 const onResults = (E) => E.w.location.hash === '#/tod/results' && /Зал позора/.test(txt(E));
 const hasBanner = (E) => /Идёт игра «Правда или действие»/.test(txt(E));
-const adult = (E) => /Только для взрослых 18\+/.test(txt(E));
+const adult = (E) => /Уговор перед игрой|Игра для взрослых/.test(txt(E));
 const table = (E) => [...E.D.querySelectorAll('table td')].map(x => norm(x.textContent)).join('|');
-const joinTod = async (E) => { const b = [...E.D.querySelectorAll('[role="status"]')].find(x => /Правда или действие/.test(x.textContent)); const k = b && [...b.querySelectorAll('button')].find(x => /Присоединиться/.test(x.textContent)); if (!k) throw new Error('нет баннера | ' + txt(E).slice(0, 160)); k.dispatchEvent(new E.w.MouseEvent('click', { bubbles: true })); await sleep(700); if (btn(E, 'Понятно')) await press(E, 'Понятно', 600); };
-const startTod = async (E) => { await press(E, 'Начать игру', 600); if (btn(E, 'Нам есть 18, начать')) await press(E, 'Нам есть 18, начать', 1200); };
+const joinTod = async (E) => { const b = [...E.D.querySelectorAll('[role="status"]')].find(x => /Правда или действие/.test(x.textContent)); const k = b && [...b.querySelectorAll('button')].find(x => /Присоединиться/.test(x.textContent)); if (!k) throw new Error('нет баннера | ' + txt(E).slice(0, 160)); k.dispatchEvent(new E.w.MouseEvent('click', { bubbles: true })); await sleep(700); if (btn(E, 'Играю по правилам')) await press(E, 'Играю по правилам', 700); };
+const startTod = async (E) => { await press(E, 'Начать игру', 600); for (const t of ['Нам есть 18, начать', 'Уговор принят, начать']) if (btn(E, t)) await press(E, t, 1200); };
 
 (async () => {
   const S = await boot(2, { tod: DEFAULT_DB }, { players: 2 }); const { devs, db, T } = S; let [A, B] = devs;

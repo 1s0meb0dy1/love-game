@@ -11,9 +11,10 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(f => (f.i
   T('script-src: лише свій сайт і хеш скрипта теми, без unsafe-inline та unsafe-eval', inline.length === 1 && JSON.stringify(dir('script-src')) === JSON.stringify(["'self'", `'sha256-${createHash('sha256').update(inline[0]).digest('base64')}'`]));
   T('інлайн-скрипт змінився — змінився і хеш', buildCsp(html.replace('askme_theme_v1', 'x')) !== buildCsp(html));
   T("object-src, frame-src — 'none'; base-uri, form-action — лише свій сайт", dir('object-src')[0] === "'none'" && dir('frame-src')[0] === "'none'" && dir('base-uri')[0] === "'self'" && dir('form-action')[0] === "'self'" && /upgrade-insecure-requests/.test(csp));
-  // кожна адреса з коду або дозволена в connect-src, або є звичайним посиланням (GitHub)
+  // кожна адреса з коду або дозволена в connect-src, або є звичайним посиланням, за яким гравець переходить сам (GitHub, Банка monobank): запитів туди гра не робить
+  const LINKS = ['https://github.com', 'https://send.monobank.ua'];
   const hosts = new Set(walk(path.join(root, 'src')).filter(f => /\.(js|jsx)$/.test(f)).flatMap(f => fs.readFileSync(f, 'utf8').match(/https:\/\/[a-z0-9.-]+\.[a-z]+/g) || []));
-  const extra = [...hosts].filter(h => !CONNECT_HOSTS.includes(h) && h !== 'https://github.com');
+  const extra = [...hosts].filter(h => !CONNECT_HOSTS.includes(h) && !LINKS.includes(h));
   T('усі сервіси з коду дозволені в connect-src' + (extra.length ? ' — бракує: ' + extra.join(', ') : ''), extra.length === 0);
   T('у connect-src немає зайвих адрес', CONNECT_HOSTS.every(h => hosts.has(h)) && JSON.stringify(dir('connect-src')) === JSON.stringify(["'self'", ...CONNECT_HOSTS]));
   T('тег у будь-якому регістрі теж отримує хеш', buildCsp('<SCRIPT>a()</SCRIPT >').includes(createHash('sha256').update('a()').digest('base64')));

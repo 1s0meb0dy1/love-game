@@ -5,8 +5,8 @@
 // Це НЕ юридична консультація: перед монетизацією чи рекламою покажіть тексти юристу.
 // ============================================================================================
 export const LEGAL_EN = {
-  updated: '2026-10-30',
-  updatedHuman: 'October 30, 2026',
+  updated: '2026-12-25',
+  updatedHuman: 'December 25, 2026',
   operator: 'an independent developer under the pseudonym yedvinn',
   contact: { label: 'the project’s public issues on GitHub', url: 'https://github.com/1s0meb0dy1/love-game/issues' },
   contactNote: 'Issues on GitHub are public: do not include player names, session IDs or invite links in them.',
@@ -46,7 +46,7 @@ export const LEGAL_EN = {
           'When a second device joins, so that the phones can play one game, the following is written to the room: player names and marks, the question numbers of the game, game progress (current question, who is answering), roulette and penalty events, and “device in game” marks with timestamps.',
           'The room is named with a long code derived from the session key, so it cannot be guessed. But the room data itself is not encrypted: it is available to anyone who knows the room code and therefore your session key.',
           'When a game is ended with the “For everyone” button, the names and the question list are removed from the room. If a game is simply abandoned, the data stays until you start a new game in this session or press “Delete my data”.',
-          'Truth or Dare mode writes the game to a separate room next to the main one (the same code marked “_t”) right at the start, even if only one device is playing: player names and marks, the choice of “truth” or “dare” and levels, how many and which tasks were done and skipped, the card numbers of the game, and “device in game” marks with timestamps. This data is not encrypted either and is available to whoever knows the room code. After the game ends it stays in the room until a new Truth or Dare game starts in this session or you press “Delete my data”.',
+          'Truth or Dare mode writes the game to a separate room next to the main one (the same code marked “_t”) right at the start, even if only one device is playing: player names and marks, the choice of “truth” or “dare” and levels, how many and which tasks were done and skipped, the card numbers of the game, “device in game” marks with timestamps and, when playing for money, the skip prices and the jar link if you added one (payments and bank card details never reach us). This data is not encrypted either and is available to whoever knows the room code. After the game ends it stays in the room until a new Truth or Dare game starts in this session or you press “Delete my data”.',
         ] },
         { h: '“Scenario” and “Advice” hints', p: [
           'When you press “Scenario” or “Advice”, the question text, the topic name, the number of players and the interface language are sent to the game’s proxy server (Cloudflare Workers) and from there to the Google Gemini artificial intelligence service, which writes the answer. If Gemini is unavailable, the request may go to backup AI services: Groq (groq.com), Cloudflare Workers AI or Pollinations (pollinations.ai). Player names, the session ID and the encryption key are never included in the request.',
@@ -103,6 +103,15 @@ export const LEGAL_EN = {
           'Only people aged 18 or over may play.',
           'The game contains questions on intimate topics. Play only when all participants agree to it.',
           'Any player has the right to skip a question, decline a topic or leave the game at any time. You must not pressure a player or force them to answer or to take a “penalty”.',
+        ] },
+        { h: 'Truth or Dare mode: playing for money', p: [
+          'A group can agree that skipping a truth or a dare costs money. This is a voluntary arrangement between the players themselves, all of whom must be adults. It is off by default, and everyone sees the prices before the start.',
+        ], list: [
+          'ASK ME only counts skips and shows who promised how much and who gets the pot. The game and the Developer do not accept, hold or transfer money, take no commission, and are neither the organizer of nor a party to your settlements.',
+          'Taking part is free: there is no entry fee, and players pay only for their own refusal to do a task.',
+          'The monobank jar link is added by the group itself. The money goes to the jar’s owner under the bank’s rules: check the link and the amount, and play for money only with people you trust. We are not affiliated with monobank.',
+          'A fine is a game arrangement. Demanding money through threats or pressure, lending money for the game, and collecting money from strangers this way are not allowed.',
+          'Agreeing to play does not remove the right to refuse: you can skip a task or leave the game at any time. If a task involves someone who says no, or it is unsafe, the card is swapped without a fine.',
         ] },
         { h: 'Truth or Dare mode: 18+ and your own cards', p: [
           'This mode is designed for adults: it has explicit “Hard” level cards and edgy banter. They are off by default and are turned on only by the group’s own decision after an 18+ warning.',
@@ -201,7 +210,7 @@ export const LEGAL_EN = {
         ] },
         { h: 'Truth or Dare mode', p: [
           '“Hard” level cards are explicit, and the “Spicy” banter tone has mild vulgarity, dark humor and political satire. Both are off by default and are turned on deliberately in the lobby after an 18+ warning.',
-          'Play only with people who are comfortable with it. Any task can be skipped: in the results a skip earns a joking title, and nothing more.',
+          'Play only with people who are comfortable with it. Any task can be skipped: in the results a skip earns a joking title. If the group itself turns on playing for money, a skip also has the price agreed before the start. Playing for money is for adults only.',
         ] },
         { h: 'Limitations', p: [
           'The game has no age verification: the user is responsible for complying with the age restriction. Parents and guardians can block access to the game with device or browser tools.',

@@ -51,11 +51,11 @@ const play = async (A, tone = 'Мягкий') => { await A.toLobby(); const b = 
 
     // карточки нет у устройства: игра началась по кэшу, а потом пришёл ответ базы без этих карточек — id в колоде есть, текста нет
     const cache = [1, 2, 3].map(i => ({ id: 'td_c' + i, type: 'truth', difficulty: 'easy', text: 'Карточка из кэша ' + i, isActive: true })).concat([{ id: 'td_cd', type: 'dare', difficulty: 'easy', text: 'Действие из кэша', isActive: true }]);
-    A = await boot({ cache, todDelay: 4000 }); await play(A, 'Мягкий');
+    A = await boot({ cache, todDelay: 5000 }); await play(A, 'Мягкий');
     await A.press('Правда', 450);
     const fromCache = /^Карточка из кэша/.test(A.cardBody() || '');
-    await A.sleep(4200); for (let i = 0; i < 120 && A.cardBody() !== 'Карточка недоступна'; i++) await A.sleep(100); // после ответа базы карточку ещё раз ищут точечным запросом
-    T('карточка отсутствует у устройства: «Карточка недоступна», «Пропустить» работает, ошибок в консоли нет', fromCache && A.cardBody() === 'Карточка недоступна' && A.errors.length === 0);
+    await A.sleep(5200); for (let i = 0; i < 120 && A.cardBody() !== 'Карточка недоступна'; i++) await A.sleep(100); // после ответа базы карточку ещё раз ищут точечным запросом
+    T('карточка отсутствует у устройства: «Карточка недоступна», карточку можно заменить без пропуска, ошибок в консоли нет', !!A.btn('Заменить карточку без пропуска') && fromCache && A.cardBody() === 'Карточка недоступна' && A.errors.length === 0);
     await A.press('Пропустить', 450);
     T('после пропуска недоступной карточки игра продолжается', A.chickens()[0] === '🐔 1' && !!A.btn('Правда'));
     done(A);

@@ -34,7 +34,7 @@ const scan = (where) => {
   if (ADMIN) pages.push('#/topics/manage', '#/tod/manage', '#/add', '#/admin', '#/analytics/sessions');
   for (const h of pages) { await go(h); scan(h); }
   await go('#/mode'); await click('Звичайний режим', 1500); scan('#/play');
-  await go('#/tod', 800); await click('Почати гру', 1200); if (has('Нам є 18')) await click('Нам є 18', 1200); scan('#/tod/play');
+  await go('#/tod', 800); await click('Почати гру', 1200); scan('#/tod (угода)'); await click('Угоду прийнято, почати', 1200); scan('#/tod/play');
   await click('Правда', 900); scan('#/tod/play (картка)'); await click('Меню', 600); scan('#/tod/play (завершення)');
   await click('Вийти', 1200); scan('#/tod/results'); T('обхід дійшов до підсумків «Правди чи дії»', /Підсумки/.test(D.title));
   T('мова інтерфейсу — українська (html lang)', D.documentElement.lang === 'uk');

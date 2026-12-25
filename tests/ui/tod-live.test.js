@@ -13,7 +13,7 @@ const chickens = (E) => [...E.D.querySelectorAll('.tod-chicken')].map(x => norm(
 const onPlay = (E) => E.w.location.hash === '#/tod/play' && /Ход игрока:/.test(heading(E));
 const onResults = (E) => E.w.location.hash === '#/tod/results' && /Зал позора/.test(txt(E));
 const hasBanner = (E) => /Идёт игра «Правда или действие»/.test(txt(E));
-const joinTod = async (E) => { const b = [...E.D.querySelectorAll('[role="status"]')].find(x => /Правда или действие/.test(x.textContent)); const k = b && [...b.querySelectorAll('button')].find(x => /Присоединиться/.test(x.textContent)); if (!k) throw new Error('нет баннера'); k.dispatchEvent(new E.w.MouseEvent('click', { bubbles: true })); await sleep(600); };
+const joinTod = async (E, agree = true) => { const b = [...E.D.querySelectorAll('[role="status"]')].find(x => /Правда или действие/.test(x.textContent)); const k = b && [...b.querySelectorAll('button')].find(x => /Присоединиться/.test(x.textContent)); if (!k) throw new Error('нет баннера'); k.dispatchEvent(new E.w.MouseEvent('click', { bubbles: true })); await sleep(600); if (agree) if (btn(E, 'Играю по правилам')) await press(E, 'Играю по правилам', 700); };
 // у B и C в общем списке нет карточек «Правда»: их текст они получат только точечным запросом tod/<id>
 const noTruth = (E) => { const base = E.w.fetch; E.w.fetch = async (url, init) => { const r = await base(url, init); if (/\/tod\.json/.test(String(url)) && (!init || !init.method || init.method === 'GET')) { const data = await r.json(); const out = {}; Object.entries(data || {}).forEach(([k, v]) => { if (v.type !== 'truth') out[k] = v; }); return { ok: true, status: 200, json: async () => out }; } return r; }; };
 
@@ -21,7 +21,7 @@ const noTruth = (E) => { const base = E.w.fetch; E.w.fetch = async (url, init) =
   const S = await boot(3, { tod: DEFAULT_DB }, { players: 2, setupB: noTruth }); const { devs, db, T } = S; const [A, B, C] = devs;
   try {
     // A открывает партию
-    await press(A, 'Начать игру', 700); await press(A, 'Правда или действие', 700); await press(A, 'Начать игру', 1200);
+    await press(A, 'Начать игру', 700); await press(A, 'Правда или действие', 700); await press(A, 'Начать игру', 600); await press(A, 'Уговор принят, начать', 1200);
     T('A открыл игру: в канале active, ведущий A', onPlay(A) && !!db.todRoom() && db.todRoom().status === 'active' && db.todRoom().by === devId(A));
     const sawBanner = await waitFor(() => hasBanner(B), 8000);
     await joinTod(B); const joined = await waitFor(() => onPlay(B), 10000); await sleep(700);
@@ -58,10 +58,10 @@ const noTruth = (E) => { const base = E.w.fetch; E.w.fetch = async (url, init) =
     T('«Выйти» на A: у B открылись итоги с теми же числами', onResults(A) && res && table(A) !== '' && table(A) === table(B) && db.todRoom().status === 'ended');
     // новая партия с тоном «Острый»: вход с предупреждением 18+
     await press(A, 'Сыграть ещё', 700); await press(A, 'Острый', 300); await press(A, 'Начать игру', 600); await press(A, 'Нам есть 18, начать', 1200);
-    const banner2 = await waitFor(() => hasBanner(B), 8000); await joinTod(B); await sleep(900);
-    const warned = /Только для взрослых 18\+/.test(txt(B)) && !onPlay(B);
-    await press(B, 'Понятно', 600); const after = await waitFor(() => onPlay(B), 6000);
-    T('предупреждение 18+ при входе в игру с тоном «Острый»: до «Понятно» экран игры не открыт', banner2 && warned && after);
+    const banner2 = await waitFor(() => hasBanner(B), 8000); await joinTod(B, false); await sleep(900);
+    const warned = /Уговор перед игрой/.test(txt(B)) && /Игра для взрослых/.test(txt(B)) && !onPlay(B);
+    await press(B, 'Играю по правилам', 600); const after = await waitFor(() => onPlay(B), 6000);
+    T('уговор и предупреждение 18+ при входе в игру с тоном «Острый»: до согласия экран игры не открыт', banner2 && warned && after);
     T('db.stats.denied === 0 на всём протяжении', db.stats.denied === 0);
     S.finish(0);
   } catch (err) { S.crash(err); }

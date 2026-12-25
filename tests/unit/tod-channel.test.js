@@ -5,7 +5,7 @@ const L = new Function(g(/const MAX_PLAYERS = [^\n]*\n/) + g(/const LIVE_POLL_MS
 const res = []; const T = (n, c) => res.push((c ? 'PASS ' : 'FAIL ') + n);
 const finish = () => { console.log(res.join('\n')); console.log('--- captured runtime errors: 0'); process.exit(res.some(l => l.startsWith('FAIL')) ? 1 : 0); };
 let M = null;
-try { M = loadTod(['tod/model.js', 'tod/deck.js', 'tod/engine.js', 'tod/channel.js'], ['todBuildDeck', 'todStart', 'todApply', 'todStStr', 'todRoomOf', 'todChannel']); } catch (e) { T('модуль src/tod/channel.js загружается: ' + (e && e.message), false); finish(); }
+try { M = loadTod(['tod/model.js', 'tod/deck.js', 'tod/bank.js', 'tod/engine.js', 'tod/channel.js'], ['todBuildDeck', 'todStart', 'todApply', 'todStStr', 'todRoomOf', 'todChannel']); } catch (e) { T('модуль src/tod/channel.js загружается: ' + (e && e.message), false); finish(); }
 const { todBuildDeck, todStart, todApply, todRoomOf, todChannel } = M;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
