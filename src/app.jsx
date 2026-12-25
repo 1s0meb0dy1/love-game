@@ -134,15 +134,16 @@ i18nSetLang(readStoredLang());
             ownerLogout() { delete this.store.owner; this.persist(); }
         };
 
+        // вход владельца: 'ok' | 'denied' (неверные данные или это не владелец) | 'offline' (сервер не ответил, пароль ни при чём)
         const verifyAdminSecret = async (email, password) => {
+            if (!FIREBASE_API_KEY || !email) return 'denied';
             try {
-                if (!FIREBASE_API_KEY || !email) return false;
                 const d = await Auth.post(`${AUTH_BASE}:signInWithPassword?key=${FIREBASE_API_KEY}`, { email: email, password: String(password || ""), returnSecureToken: true });
                 // Разрешение на запись публичного контента выдаёт серверный UID-rule.
                 const check = await fetchWithTimeout(`${FIREBASE_BASE_URL}/analytics/anon.json?shallow=true&auth=${encodeURIComponent(d.idToken)}`);
-                if (!check.ok) return false;
-                Auth.store.owner = Auth.pack(d); Auth.persist(); return true;
-            } catch (e) { return false; }
+                if (!check.ok) return check.status === 401 || check.status === 403 ? 'denied' : 'offline';
+                Auth.store.owner = Auth.pack(d); Auth.persist(); return 'ok';
+            } catch (e) { return /^[A-Z]+_[A-Z_]+/.test(e && e.message || '') ? 'denied' : 'offline'; } // отказ Firebase — код заглавными (INVALID_LOGIN_CREDENTIALS), обрыв сети — обычный текст
         };
 
         const SESSION_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -582,7 +583,7 @@ i18nSetLang(readStoredLang());
         // Блок «Таймер на ответ» усложнённого режима: крупное значение, шаг ±5 с, ползунок и пять быстрых значений
         const TIMER_PRESETS = [30, 45, 60, 90, 120];
         const timerCaption = (s) => s <= 30 ? tr("Живой темп: отвечать нужно сразу") : s <= 60 ? tr("Есть время подумать") : s <= 120 ? tr("Для глубоких вопросов") : s <= 240 ? tr("Без спешки") : tr("Для долгих разговоров");
-        const fmtSec = (s) => s >= 60 ? tf("{v0} мин{v1}", { v0: Math.floor(s / 60), v1: s % 60 ? ' ' + (s % 60) + ' с' : '' }) : tf("{v0} с", { v0: s });
+        const fmtSec = (s) => s >= 60 ? tf("{v0} мин{v1}", { v0: Math.floor(s / 60), v1: s % 60 ? ' ' + tf("{v0} с", { v0: s % 60 }) : '' }) : tf("{v0} с", { v0: s });
         const clampTimer = (n) => Math.max(TIMER_MIN, Math.min(TIMER_MAX, Math.round(Number(n) || 0)));
         const FxTimerCard = ({ on, sec, onToggle, onSec }) => {
             const [draft, setDraft] = useState(null); // пока человек печатает своё число, не навязываем границы
@@ -1701,18 +1702,6 @@ i18nSetLang(readStoredLang());
                 return () => { active = false; };
             }, [profile, isLoading]);
 
-            const cleanupOldSessions = async (token) => {
-                try {
-                    const res = await fetch(`${FIREBASE_BASE_URL}/sessions.json?auth=${token}&shallow=true`);
-                    const keys = await res.json(); if(!keys) return;
-                    const now = Date.now(); const checks = Object.keys(keys).slice(0, 30);
-                    for(let k of checks) {
-                        const r = await fetch(`${FIREBASE_BASE_URL}/sessions/${k}.json?auth=${token}`);
-                        const data = await r.json(); if(data && data.updatedAt && (now - data.updatedAt > 32 * 24 * 60 * 60 * 1000)) { await fetch(`${FIREBASE_BASE_URL}/sessions/${k}.json?auth=${token}`, {method:'DELETE'}); }
-                    }
-                } catch(e){}
-            };
-
             // открыть сессию по ID/ключу (форма «Восстановить», страница быстрого подключения); setErr — куда писать ошибку; возвращает true при успехе
             const runRestore = async (sid, key, setErr) => {
                 let okRestore = false;
@@ -1752,12 +1741,15 @@ i18nSetLang(readStoredLang());
                 setDelDataBusy(true);
                 const sid = profile.sessionId, key = profile.sessionKey;
                 await sessionTasks.stop(sid);
+                const wasHydrated = !!key && hydratedKeyRef.current === key;
                 hydratedKeyRef.current = '';
                 let aid = null; try { aid = localStorage.getItem('askme_aid_' + sid); } catch (e) {}
-                const del = url => fetchWithTimeout(url, { method: 'DELETE' }, 10000).then(r => r.ok).catch(() => false);
+                let deleted = false, cloudGone = false; // cloudGone — копия сессии в облаке уже помечена удалённой
                 try {
+                    // вход и имя записи узнаём до первого удаления: нет связи — удаление не начнётся и не оборвётся на полпути
+                    const ownerUid = aid ? await Auth.uid() : ''; const sessionRef = isValidAESKey(key) ? await sessionDbKey(key) : undefined;
                     const retire = url => retireSessionUrl(url).catch(() => false);
-                    const jobs = [isValidAESKey(key) ? sessionDbKey(key).then(k => retire(`${FIREBASE_BASE_URL}/sessions/${k}.json`)) : Promise.resolve(true)];
+                    const jobs = [sessionRef ? retire(`${FIREBASE_BASE_URL}/sessions/${sessionRef}.json`) : Promise.resolve(true)];
                     jobs.push(retire(`${FIREBASE_BASE_URL}/sessions/sess_${hashSessionIdForDb(sid)}.json`));
                     jobs.push(removeJoinCode(sid));
                     const room = liveRoomIdRef.current;
@@ -1766,11 +1758,9 @@ i18nSetLang(readStoredLang());
                         for (const id of [room, room + '_d', room + '_t']) jobs.push(fetchWithTimeout(roomUrl(id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(marker) }, 10000).then(r => r.ok).catch(() => false));
                     }
                     if (aid) {
-                        const ownerUid = await Auth.uid();
-                        const sessionRef = isValidAESKey(key) ? await sessionDbKey(key) : undefined;
                         for (const kind of ['anon', 'full']) jobs.push(fetchWithTimeout(`${FIREBASE_BASE_URL}/analytics/${kind}/${aid}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ownerUid, sessionRef, updatedAt: Date.now(), deleted: true, ...(kind === 'full' ? { sid: '', names: '' } : {}) }) }, 10000).then(r => r.ok).catch(() => false));
                     }
-                    const results = await Promise.all(jobs);
+                    const results = await Promise.all(jobs); cloudGone = !!sessionRef && results[0];
                     if (results.some(ok => !ok)) {
                         showToast(tr('Не удалось удалить данные из облака полностью. Часть данных могла быть удалена; повторите попытку. Локальная копия сохранена'), 6500, 'warn');
                         return;
@@ -1781,7 +1771,7 @@ i18nSetLang(readStoredLang());
                     }
                     localStorage.removeItem('askme_sess_' + sid);
                     localStorage.removeItem('askme_aid_' + sid);
-                    localStorage.setItem('askme_deleted_' + sid, '1');
+                    localStorage.setItem('askme_deleted_' + sid, '1'); deleted = true;
                     if (key) sessionStore.forget(key);
                     liveLeave();
                     setDelDataOpen(false); setProfile(null); setIsPreviewMode(false);
@@ -1789,7 +1779,15 @@ i18nSetLang(readStoredLang());
                     setPlayersError(''); setRestoreIdInput(''); setRestoreError('');
                     SoundFX.success(); navigate('onboarding'); showToast(tr('Данные этой сессии удалены'), 4000);
                 } catch (error) { showToast(tr('Не удалось завершить удаление. Повторите попытку'), 5000, 'warn'); }
-                finally { setDelDataBusy(false); }
+                finally {
+                    setDelDataBusy(false);
+                    // не удалилось, и облачная копия цела — снова разрешаем сохранение: иначе прогресс до перезагрузки молча оставался бы только на устройстве
+                    if (!deleted && !cloudGone) {
+                        sessionTasks.resume(sid);
+                        if (wasHydrated) { hydratedKeyRef.current = key; setHydrationTick(t => t + 1); } // копия та же, новая сверка не нужна: она приняла бы несохранённые правки за конфликт версий
+                        else if (!profile.syncConflict) setTimeout(() => setHydrationAttempt(t => t + 1), 7000); // сверка ещё не прошла: повторяем, когда сообщение об ошибке удаления уже прочитано
+                    }
+                }
             };
 
             useEffect(() => {
@@ -1866,7 +1864,9 @@ i18nSetLang(readStoredLang());
             const addPlayerField = () => { if(playersForm.length >= MAX_PLAYERS) return; SoundFX.click(); setPlayersForm([...playersForm, { id: 'p'+Date.now(), name: '', gender: 'guy' }]); };
 
             const handleUnlockAdmin = async (e) => {
-                e.preventDefault(); if (await verifyAdminSecret(adminForm.email, adminForm.pass)) { const t = await Auth.token(); SoundFX.success(); setIsAdmin(true); localStorage.setItem(ADMIN_STORAGE_KEY, "true"); setAdminForm({email:'', pass:''}); setAdminPinError(''); if(t) cleanupOldSessions(t); } else { SoundFX.warn(); setAdminPinError(tr('Неверный Email или Пароль')); }
+                e.preventDefault(); const res = await verifyAdminSecret(adminForm.email, adminForm.pass);
+                if (res !== 'ok') { SoundFX.warn(); setAdminPinError(res === 'offline' ? tr('Нет связи с облаком. Проверьте интернет и попробуйте ещё раз.') : tr('Неверный Email или Пароль')); return; }
+                SoundFX.success(); setIsAdmin(true); localStorage.setItem(ADMIN_STORAGE_KEY, "true"); setAdminForm({email:'', pass:''}); setAdminPinError('');
             };
             const handleLockAdmin = () => { SoundFX.click(); setIsAdmin(false); localStorage.removeItem(ADMIN_STORAGE_KEY); Auth.ownerLogout(); };
             const [syncBusy, setSyncBusy] = useState(false);
@@ -1881,7 +1881,7 @@ i18nSetLang(readStoredLang());
                         const q = pending[i]; const patch = {};
                         if (!(q.cleanTextUk && q.cleanTextUk.trim())) { const uk = await translateText(q.cleanText, 'uk'); if (uk) patch.text_uk = uk; }
                         if (!(q.cleanTextEn && q.cleanTextEn.trim())) { const en = await translateText(q.cleanText, 'en'); if (en) patch.text_en = en; }
-                        if (Object.keys(patch).length) { await fetchWithTimeout(`${FIREBASE_BASE_URL}${dbSubPath}/${q.dbKey}.json`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).catch(() => {}); setDb(prev => prev.map(x => x.dbKey === q.dbKey ? { ...x, ...(patch.text_uk ? { cleanTextUk: patch.text_uk } : {}), ...(patch.text_en ? { cleanTextEn: patch.text_en } : {}) } : x)); okN++; }
+                        if (Object.keys(patch).length) { const saved = await fetchWithTimeout(`${FIREBASE_BASE_URL}${dbSubPath}/${q.dbKey}.json`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).then(r => r.ok).catch(() => false); if (!saved) throw new Error('TRANSLATE_SAVE'); setDb(prev => prev.map(x => x.dbKey === q.dbKey ? { ...x, ...(patch.text_uk ? { cleanTextUk: patch.text_uk } : {}), ...(patch.text_en ? { cleanTextEn: patch.text_en } : {}) } : x)); okN++; }
                         if ((i + 1) % 15 === 0) showToast(`${tr('Перекладаю')} ${i + 1}/${pending.length}`, 1500);
                     }
                     SoundFX.success(); showToast(`${tr('Перекладено')}: ${okN}/${pending.length}`, 3000);
@@ -1907,8 +1907,9 @@ i18nSetLang(readStoredLang());
                         if (!response.ok) throw new Error('HTTP ' + response.status);
                         const parsed = parseDatabaseObject((await response.json()) || {});
                         if (!active) return;
-                        setDb(parsed); setDbSubPath('/questions');
-                        if (!parsed.length) setLoadError(tr("В базе пока нет вопросов"));
+                        setDbSubPath('/questions');
+                        if (!parsed.length) { setLoadError(tr("В базе пока нет вопросов")); return; } // пустой ответ не затирает вопросы, сохранённые на устройстве
+                        setDb(parsed);
                         try { localStorage.setItem(OFFLINE_DB_CACHE_KEY, JSON.stringify(parsed)); } catch (e) {}
                     } catch (error) { if (active) setLoadError(tr("Не удалось загрузить вопросы. Проверьте интернет")); }
                     finally { if (active) setIsLoading(false); }
@@ -2408,7 +2409,10 @@ i18nSetLang(readStoredLang());
                 todRoomRef.current = ''; todVerRef.current = null; todSentRef.current = 0; todForceRef.current = false;
                 // партия открывается в канале сессии: остальные устройства увидят приглашение; без сети играем на этом устройстве
                 if (liveRoomId) {
-                    try { const r = await todChannelApi().start(liveRoomId, { deck, state: st }); todRoomRef.current = liveRoomId; todVerRef.current = r.ver; todSentRef.current = r.ver; }
+                    // в сессии уже играют с других устройств: start переписал бы их партию, поэтому свою ведём только здесь
+                    const busy = await todChannelApi().peek(liveRoomId);
+                    if (busy.status === 'active' && busy.others > 0) showToast(tr('В сессии уже идёт другая партия. Играем на этом устройстве'), 4000, 'warn');
+                    else try { const r = await todChannelApi().start(liveRoomId, { deck, state: st }); todRoomRef.current = liveRoomId; todVerRef.current = r.ver; todSentRef.current = r.ver; }
                     catch (e) { showToast(tr('Другие устройства не подключатся: нет связи с базой. Играем на этом устройстве'), 4000, 'warn'); }
                 }
                 setTodDeck(deck); setTodGame(st); todTapRef.current = 0; todDropPause();
@@ -2449,12 +2453,14 @@ i18nSetLang(readStoredLang());
                 const rec = todPaused; if (!rec || !profile) return; SoundFX.click();
                 let deck = rec.deck, st = rec.state; todRoomRef.current = ''; todVerRef.current = null; todSentRef.current = 0; todForceRef.current = false;
                 if (liveRoomId && isValidAESKey(profile.sessionKey)) {
-                    let r = null; try { r = await todChannelApi().read(liveRoomId, { deck: true }); } catch (e) {}
+                    let r = null, failed = false; try { r = await todChannelApi().read(liveRoomId, { deck: true }); } catch (e) { failed = true; }
                     const same = !!(r && r.deck && r.state && r.state.gid === st.gid);
                     if (same && r.status === 'active' && r.state.phase !== 'ended') {
                         deck = r.deck; st = r.state; todRoomRef.current = liveRoomId; todVerRef.current = r.ver; todChannelApi().beat(liveRoomId).catch(() => {});
                     } else if (same && r.status === 'ended') {
                         todDropPause(); setTodDeck(r.deck); todDeckRef.current = r.deck; setTodGame(r.state); todTapRef.current = Date.now(); navigate('tod_results'); return;
+                    } else if (failed) { // что сейчас в канале, неизвестно: ничего туда не пишем, чтобы не стереть чужую партию
+                        showToast(tr('Другие устройства не подключатся: нет связи с базой. Играем на этом устройстве'), 4000, 'warn');
                     } else if (r && r.status === 'active' && r.state && r.state.gid !== st.gid) {
                         showToast(tr('В сессии уже идёт другая партия. Играем на этом устройстве'), 4000, 'warn');
                     } else {
@@ -2826,9 +2832,12 @@ i18nSetLang(readStoredLang());
                     try {
                         const ch = todChannelApi(); const v = await ch.readVer(room);
                         if (stop || v === null || (v === todVerRef.current && !todForceRef.current)) return;
-                        const r = await ch.read(room, { knownDeck: todDeckRef.current });
+                        const r = await ch.read(room, { knownDeck: todDeckRef.current, ver: v });
                         const own = todGameRef.current;
-                        if (stop || room !== todRoomRef.current || !r || !r.state || !own || r.state.gid !== own.gid) return;
+                        if (stop || room !== todRoomRef.current || !r || !own) return;
+                        // в канале сессии открыли другую партию: доигрываем свою на этом устройстве и больше туда не пишем, иначе наши ходы испортили бы чужую игру
+                        if (r.gid && r.gid !== own.gid && own.phase !== 'ended' && screen === 'tod_play') { todLeave(); showToast(tr('В сессии уже идёт другая партия. Играем на этом устройстве'), 4000, 'warn'); return; }
+                        if (!r.state || r.state.gid !== own.gid) return;
                         const force = todForceRef.current;
                         if (force || r.state.seq > own.seq || (r.state.seq === own.seq && r.ver !== todVerRef.current)) {
                             todForceRef.current = false; todVerRef.current = r.ver; if (r.state.seq !== own.seq || JSON.stringify(r.state) !== JSON.stringify(own)) setTodGame(r.state);
@@ -2869,7 +2878,7 @@ i18nSetLang(readStoredLang());
                     const ch = todChannelApi(); const r = await ch.read(room, { deck: true });
                     if (!r || r.status !== 'active' || !r.deck || !r.state) { setTodInvite(null); showToast(tr('Эта игра уже закончилась'), 3000, 'info'); return; }
                     const cap = deviceCap(profile, { pl: JSON.stringify(r.state.pl) }); const pk = await ch.peek(room);
-                    if (pk.others >= cap) { showToast(tr('В игре уже ') + cap + ' ' + declOfNum(cap, ['устройство', 'устройства', 'устройств']) + ' — по числу игроков в сессии. Дождитесь, пока кто-нибудь выйдет, или добавьте игроков в «Игроки и сессия»', 6000, 'warn'); return; }
+                    if (pk.others >= cap) { showToast(tf('В игре уже {v0} — по числу игроков в сессии. Дождитесь, пока кто-нибудь выйдет, или добавьте игроков в «Игроки и сессия»', { v0: cap + ' ' + declOfNum(cap, ['устройство', 'устройства', 'устройств']) }), 6000, 'warn'); return; }
                     const go = () => {
                         todRoomRef.current = room; todVerRef.current = r.ver; todSentRef.current = 0; todForceRef.current = true; // при входе сразу перечитываем: состояние могло уйти вперёд
                         setTodDeck(r.deck); todDeckRef.current = r.deck; setTodGame(r.state); todTapRef.current = Date.now(); setTodInvite(null);
@@ -2899,7 +2908,9 @@ i18nSetLang(readStoredLang());
                 if (!liveRoomId) return;
                 let on = true;
                 (async () => {
-                    let r = null; try { r = await todChannelApi().read(liveRoomId, { deck: true }); } catch (e) {}
+                    let r = null;
+                    // короткий сбой сети сразу после перезагрузки не должен выбрасывать из партии: пробуем ещё дважды
+                    for (let i = 0; i < 3 && on; i++) { try { r = await todChannelApi().read(liveRoomId, { deck: true }); break; } catch (e) { if (i < 2) await new Promise(res => setTimeout(res, 1200)); } }
                     if (!on) return;
                     const ok = r && r.deck && r.state && (r.status === 'active' || r.status === 'ended');
                     if (ok) {
@@ -3041,9 +3052,9 @@ i18nSetLang(readStoredLang());
             };
             const joinLive = async () => {
                 if (!profile || !liveRoomIdRef.current || liveJoiningRef.current) return;
-                let snap = null; try { const r = await fetchWithTimeout(roomUrl(liveRoomIdRef.current) + '?t=' + Date.now(), {}, 8000); snap = r.ok ? await r.json() : null; } catch (e) {}
+                let snap = null; try { const r = await fetchWithTimeout(roomUrl(liveRoomIdRef.current) + '?t=' + Date.now(), {}, 8000); if (!r.ok) throw new Error('HTTP ' + r.status); snap = await r.json(); } catch (e) { showToast(tr('Не удалось подключиться к игре. Проверьте интернет'), 3500, 'warn'); return; }
                 if (!snap || snap.status !== 'active' || !(snap.n > 0)) { setLiveInvite(null); showToast(tr('Игра уже закончилась. Начните новую партию — приглашение появится здесь'), 5000, 'info'); return; }
-                const cap = deviceCap(profile, snap); if (liveAlive(snap.p, Date.now(), deviceIdRef.current).others.length >= cap) { showToast(tr('В игре уже ') + cap + ' ' + declOfNum(cap, ['устройство', 'устройства', 'устройств']) + ' — по числу игроков в сессии. Дождитесь, пока кто-нибудь выйдет, или добавьте игроков в «Игроки и сессия»', 6000, 'warn'); return; }
+                const cap = deviceCap(profile, snap); if (liveAlive(snap.p, Date.now(), deviceIdRef.current).others.length >= cap) { showToast(tf('В игре уже {v0} — по числу игроков в сессии. Дождитесь, пока кто-нибудь выйдет, или добавьте игроков в «Игроки и сессия»', { v0: cap + ' ' + declOfNum(cap, ['устройство', 'устройства', 'устройств']) }), 6000, 'warn'); return; }
                 await liveJoinFlow(snap);
             };
             // после быстрого подключения по приглашению: если в сессии уже идёт игра, входим в неё сами (когда появится приглашение; ждём не дольше 20 секунд)
@@ -3063,12 +3074,14 @@ i18nSetLang(readStoredLang());
                 const qMap = new Map(); profileDb.forEach(q => { qMap.set(q.id, q); qMap.set(q.dbKey, q); });
                 let restoredDeck = profile.savedGame.questionIds.map(id => qMap.get(id)).filter(Boolean);
                 if (restoredDeck.length === 0) { setProfile(prev => ({ ...prev, savedGame: null, updatedAt: Date.now() })); return false; }
-                const canLive = !!liveRoomIdRef.current; let busyElsewhere = false;
+                let canLive = !!liveRoomIdRef.current, busyElsewhere = false;
                 const cIdx = Math.min(profile.savedGame.currentIndex || 0, restoredDeck.length - 1); const mIdx = Math.min(profile.savedGame.maxReachedIndex || cIdx, restoredDeck.length - 1); const tHist = profile.savedGame.turnHistory || {};
                 // если эта же партия ещё идёт на других устройствах — возвращаемся в неё, а не затираем её своим старым состоянием
                 if (canLive) {
                     try {
-                        const r = await fetchWithTimeout(roomUrl(liveRoomIdRef.current) + '?t=' + Date.now(), {}, 6000); const snap = r.ok ? await r.json() : null;
+                        const look = async (ms) => { const r = await fetchWithTimeout(roomUrl(liveRoomIdRef.current) + '?t=' + Date.now(), {}, ms); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+                        const t0 = Date.now(); // быстрый сбой перепроверяем один раз; если ответа не дождались по времени — второй раз не ждём
+                        const snap = await look(6000).catch(e => { if (Date.now() - t0 > 2000) throw e; return new Promise(res => setTimeout(res, 400)).then(() => look(3000)); });
                         const n = snap ? liveAlive(snap.p, Date.now(), deviceIdRef.current).others.length : 0;
                         const sameDeck = !!snap && snap.status === 'active' && snap.dk === liveDeckKey(restoredDeck.map(q => String(q.id || q.dbKey)).join(','));
                         if (sameDeck && n < deviceCap(profile, snap)) {
@@ -3077,7 +3090,7 @@ i18nSetLang(readStoredLang());
                             else if (!snap.solo && (Number(snap.max) || 0) >= mIdx && await enterLive(snap, 'guest')) return true;
                         }
                         busyElsewhere = !!snap && snap.status === 'active' && n > 0; // к идущей игре подключиться не вышло (другая колода, нет места, хозяин не ответил)
-                    } catch (e) {}
+                    } catch (e) { canLive = false; } // комната не ответила: играем на этом устройстве, но не открываем партию для всех — там может идти чужая
                 }
                 // чужую идущую игру нельзя затирать своим старым сохранением: liveStart заставил бы всех её участников перейти в мою колоду
                 if (busyElsewhere) { if (!silent) showToast(tr('В сессии уже идёт игра на другом устройстве, и подключиться к ней не удалось. Попробуйте ещё раз или завершите её там'), 6000, 'warn'); return false; }
@@ -3229,7 +3242,8 @@ i18nSetLang(readStoredLang());
                     try {
                         const bi = await buildBilingual(typed);
                         if (!bi || (!bi.ru && !bi.uk && !bi.en)) return;
-                        await fetchWithTimeout(`${FIREBASE_BASE_URL}${dbSubPath}/${dbKey}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: bi.ru, text_uk: bi.uk, text_en: bi.en }) }).catch(() => {});
+                        const saved = await fetchWithTimeout(`${FIREBASE_BASE_URL}${dbSubPath}/${dbKey}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: bi.ru, text_uk: bi.uk, text_en: bi.en }) });
+                        if (!saved.ok) return; // база не приняла перевод: на экране остаётся то, что в ней записано
                         const apply = (q) => q.dbKey === dbKey ? { ...q, cleanText: bi.ru, cleanTextUk: bi.uk, cleanTextEn: bi.en, text: `№ ${q.num}. ${bi.ru}` } : q;
                         setDb(prev => { const next = prev.map(apply); try { localStorage.setItem(OFFLINE_DB_CACHE_KEY, JSON.stringify(next)); } catch (e) {} return next; });
                         setGameQuestions(prev => prev.map(apply));
