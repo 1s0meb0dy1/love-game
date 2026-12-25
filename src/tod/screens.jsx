@@ -8,6 +8,7 @@ import { TOD_TYPES, TOD_LEVELS, TOD_TEXT_MAX, todCleanCard, todGroupCards, todNe
 import { TOD_SLOT_TOKEN, todPlainCard } from './target.js';
 import { TOD_TITLES } from '../content/tod-banter.js';
 import { TOD_TRUTH_LIMIT, todTruthRun, todTruthLocked } from './engine.js';
+import { TOD_FINE_MAX, todFineOf, todJarOf, todJarPay, todFineFor, todDebt, todBankTotal, todBankSettle } from './bank.js';
 import { t as tr, tf, getLang } from '../i18n.js';
 
 const TOD_GROUP_LABEL = { easy: 'Простые', medium: 'Средние', hard: 'Жёсткие' }; // названия групп уровня (в заголовках, фильтрах и форме)
@@ -307,17 +308,69 @@ const TodPips = ({ run, locked }) => (
   <span className={`tod-pips ${locked ? 'is-locked' : ''}`} aria-hidden="true">{Array.from({ length: TOD_TRUTH_LIMIT }, (_, k) => <i key={k} className={k < run ? 'on' : ''}></i>)}</span>
 );
 
-// предупреждение 18+ (раздел 10 спеки): перед стартом с «Жёсткими» или тоном «Острый»; okLabel — другая подпись кнопки (при входе в идущую игру — «Понятно»)
-export const TodAdultModal = ({ ui, open, onOk, onCancel, okLabel }) => (
-  <ui.PopupModal isOpen={open} onClose={onCancel}>
-    <div className="flex flex-col gap-4 pt-1 text-left">
-      <h3 className="text-xl font-bold text-white pr-8">{todTx(ui, 'Только для взрослых 18+')}</h3>
-      <p className="text-sm text-zinc-300 leading-relaxed">{todTx(ui, 'Игра для взрослых: откровенные карточки, вульгарность и чёрный юмор. Пропуск засчитывается в итогах как позор. Играйте только с теми, кому комфортно.')}</p>
-      <button type="button" onClick={onOk} className="btn-primary w-full">{todTx(ui, okLabel || tr("Нам есть 18, начать"))}</button>
-      <button type="button" onClick={onCancel} className="btn-secondary w-full">{todTx(ui, 'Назад')}</button>
-    </div>
-  </ui.PopupModal>
-);
+// сума в гривнях: ціле без копійок, частка — з двома знаками
+const todUah = (n) => tf("{v0} грн", { v0: Number.isInteger(n) ? n : n.toFixed(2) });
+
+// уговор перед стартом и при входе в идущую игру: играешь — выполняешь всё, иначе пропуск с позором (в игре на деньги — ещё и со штрафом).
+// opts = { hard, tone, bank? }: при «Жёстких», «Остром» тоне и игре на деньги добавляется предупреждение 18+; joining — вход в чужую партию (другая подпись кнопки)
+export const TodPactModal = ({ ui, open, opts, joining, onOk, onCancel }) => {
+  const o = opts || {}; const spicy = !!o.hard || o.tone === 2; const bank = o.bank || null;
+  const ok = joining ? tr("Играю по правилам") : spicy || bank ? tr("Нам есть 18, начать") : tr("Уговор принят, начать");
+  return (
+    <ui.PopupModal isOpen={open} onClose={onCancel}>
+      <div className="tod-pact">
+        <h3 className="text-xl font-bold text-white pr-8">{tr("Уговор перед игрой")}</h3>
+        <ul className="tod-pact-list">
+          <li><span aria-hidden="true">🤝</span><span>{tr("Играешь — значит, выполняешь всё, что выпадет: и правду, и действие.")}</span></li>
+          <li><span aria-hidden="true">🐔</span><span>{bank ? tf("Не можешь — пропускай, но с позором и штрафом: правда — {v0}, действие — {v1}.", { v0: todUah(bank.t), v1: todUah(bank.d) }) : tr("Не можешь — пропускай, но с позором: пропуск попадёт в «Зал позора».")}</span></li>
+          {bank && <li><span aria-hidden="true">💰</span><span>{tr("Банк забирает тот, у кого меньше всего пропусков. При равенстве — у кого больше выполненных заданий, затем жёстких.")}</span></li>}
+          <li><span aria-hidden="true">✋</span><span>{tr("Задание касается другого, а он против или это опасно? Карточку меняют без позора и штрафа.")}</span></li>
+        </ul>
+        {spicy && <p className="tod-pact-adult"><b>18+</b> {tr("Игра для взрослых: откровенные карточки, вульгарность и чёрный юмор. Пропуск засчитывается в итогах как позор. Играйте только с теми, кому комфортно.")}</p>}
+        {bank && <p className="ui-hint">{tr("Игра на деньги — только для взрослых и только по доброй воле. ASK ME считает штрафы, но деньги не принимает и не переводит.")}</p>}
+        <button type="button" onClick={onOk} className="btn-primary w-full">{ok}</button>
+        <button type="button" onClick={onCancel} className="btn-secondary w-full">{tr("Назад")}</button>
+      </div>
+    </ui.PopupModal>
+  );
+};
+
+// «На что играем» в лобби: на позор (обычная игра) или на деньги — цена пропуска правды и действия и ссылка на Банку monobank (можно без неё).
+// Поля хранятся в cfg строками (bankT, bankD, bankUrl), проверка — todBankForm
+const todBankForm = (cfg) => {
+  if (!cfg.bankOn) return { bank: null, err: '' };
+  const t = todFineOf(cfg.bankT); const d = todFineOf(cfg.bankD); const url = todJarOf(cfg.bankUrl);
+  const err = t === null || d === null ? tf("Укажите цену пропуска: целое число от 1 до {v0} грн", { v0: TOD_FINE_MAX }) : url === null ? tr("Это не похоже на ссылку Банки monobank. Исправьте её или очистите поле.") : '';
+  return { bank: err ? null : { t, d, url }, err, badT: t === null, badD: d === null, badUrl: url === null };
+};
+const TodStake = ({ ui, cfg, setCfg }) => {
+  const f = todBankForm(cfg); const set = (k) => (e) => setCfg({ ...cfg, [k]: e.target.value });
+  const price = (k, label, bad) => (
+    <label className="tod-price"><span className="ui-hint">{label}</span>
+      <span className="tod-price-in"><input type="text" inputMode="numeric" autoComplete="off" maxLength={4} value={cfg[k]} aria-label={tf("Цена пропуска: {v0}, грн", { v0: label })} aria-invalid={bad ? 'true' : undefined} onChange={set(k)} /><i aria-hidden="true">{tr("грн")}</i></span>
+    </label>
+  );
+  return (
+    <section className={`tod-stake ${cfg.bankOn ? 'is-money' : ''}`} aria-label={tr("На что играем")}>
+      <h2 className="text-base font-bold text-white">{tr("На что играем")}</h2>
+      <div className="seg" role="group" aria-label={tr("На что играем")}>
+        {[[false, '🐔', tr("На позор")], [true, '💰', tr("На деньги")]].map(([on, icon, label]) => <button key={label} type="button" aria-pressed={!!cfg.bankOn === on} onClick={() => { ui.SoundFX.click(); setCfg({ ...cfg, bankOn: on }); }} className={`seg-btn ${!!cfg.bankOn === on ? 'is-active' : ''}`}><span aria-hidden="true">{icon}</span> {label}</button>)}
+      </div>
+      {!cfg.bankOn ? <span className="ui-hint">{tr("За пропуск — «Зал позора». Кошельки целы, репутация нет.")}</span> : (
+        <div className="flex flex-col gap-4 fade-in">
+          <span className="ui-hint">{tr("Каждый пропуск стоит денег. Всё падает в общий банк, а забирает его самый смелый: у кого меньше всего пропусков.")}</span>
+          <div className="flex flex-col gap-2"><span className="text-sm font-bold text-white" aria-hidden="true">{tr("Цена пропуска")}</span>
+            <div className="grid grid-cols-2 gap-3">{price('bankT', tr("Правда"), f.badT)}{price('bankD', tr("Действие"), f.badD)}</div></div>
+          <label className="flex flex-col gap-2"><span className="text-sm font-bold text-white">{tr("Банка monobank")} <span className="text-zinc-400 font-semibold">· {tr("необязательно")}</span></span>
+            <input type="url" inputMode="url" autoComplete="off" spellCheck={false} maxLength={200} value={cfg.bankUrl} placeholder="https://send.monobank.ua/jar/…" aria-invalid={f.badUrl ? 'true' : undefined} onChange={set('bankUrl')} />
+            <span className="ui-hint">{tr("Банку открывает кто-то из вас и в конце переводит деньги победителю. Без Банки должники платят победителю напрямую.")}</span>
+          </label>
+          {f.err && <span className="ui-error" role="alert">{f.err}</span>}
+        </div>
+      )}
+    </section>
+  );
+};
 
 // «Свои карточки» в лобби: форма (тип, уровень, текст) и список; карточки лежат только на этом устройстве.
 // onAdd({ type, difficulty, text }) -> '' (добавлено) или текст ошибки; onDel(id)
@@ -380,12 +433,11 @@ export const TodLobby = ({ ui, players, cfg, setCfg, deviceCount, block, onStart
   const [warn, setWarn] = React.useState(false); const [busy, setBusy] = React.useState(false);
   const [flip, setFlip] = React.useState({ truth: '', dare: '' }); // текст на обороте веера; '' — карточка лицом
   const list = Array.isArray(players) ? players : [];
-  const go = async () => { if (busy) return; setBusy(true); try { await onStart(); } finally { setBusy(false); } };
+  const stake = todBankForm(cfg); const why = block || stake.err;
+  const go = async () => { if (busy) return; setBusy(true); try { await onStart(stake.bank); } finally { setBusy(false); } };
   const startClick = () => {
-    if (block || busy) { ui.SoundFX.warn(); return; }
-    ui.SoundFX.click();
-    if (cfg.hard || cfg.tone === 2) { setWarn(true); return; }
-    go();
+    if (block || busy || stake.err) { ui.SoundFX.warn(); return; }
+    ui.SoundFX.click(); setWarn(true); // уговор принимают перед каждой партией
   };
   const flipFace = (type) => {
     ui.SoundFX.flip(type === 'truth' ? 'left' : 'right');
@@ -418,9 +470,14 @@ export const TodLobby = ({ ui, players, cfg, setCfg, deviceCount, block, onStart
           <p className="tod-hero-title">{todTx(ui, 'Выбирай. Рискуй. Не пропускай.')}</p>
           {di && <p className="tod-hero-meta">{tf("В колоде: {v0} правд · {v1} действий", { v0: di.truth, v1: di.dare })}</p>}
         </section>
+        <TodStake ui={ui} cfg={cfg} setCfg={setCfg} />
         <section className="flex flex-col gap-4" aria-label={todTx(ui, 'Правила')}>
           <h2 className="text-sm font-bold text-zinc-300">{todTx(ui, 'Правила')}</h2>
           <ul className="tod-rules">
+            <li className="tod-rule">
+              <span className="tod-rule-ico" aria-hidden="true">🤝</span>
+              <span className="flex flex-col gap-0.5 min-w-0"><span className="text-sm font-bold text-white">{tr("Играешь — выполняй")}</span><span className="ui-hint">{tr("Согласие на игру — это согласие на любую правду и любое действие. Не можешь — пропускай, но с позором.")}</span></span>
+            </li>
             <li className="tod-rule tod-rule-lock">
               <span className="tod-rule-ico"><span className="tod-lockdemo" aria-hidden="true"><i></i><i></i><i></i><b><TodIco k="lock" /></b></span></span>
               <span className="flex flex-col gap-0.5 min-w-0"><span className="text-sm font-bold text-white">{tf("«Правда» — не больше {v0} раз подряд", { v0: TOD_TRUTH_LIMIT })}</span><span className="ui-hint">{todTx(ui, 'После третьей правды подряд следующий ход — только «Действие». Так интереснее!')}</span></span>
@@ -459,13 +516,13 @@ export const TodLobby = ({ ui, players, cfg, setCfg, deviceCount, block, onStart
           <p className="ui-hint">{todTx(ui, 'Кнопки хода можно нажимать с любого устройства сессии.')}</p>
           <button type="button" onClick={onShare} className="btn-secondary w-full"><ui.Icons.Share /> {todTx(ui, 'Поделиться сессией')}</button>
           <div className="flex flex-col gap-2 mt-1">
-            <button type="button" onClick={startClick} disabled={busy} aria-disabled={block ? 'true' : undefined} aria-describedby={block ? 'tod-start-hint' : undefined} className="btn-primary tod-go w-full"><ui.Icons.Play /> {todTx(ui, 'Начать игру')}</button>
-            {block && <p id="tod-start-hint" className="ui-error" role="alert">{block}</p>}
+            <button type="button" onClick={startClick} disabled={busy} aria-disabled={why ? 'true' : undefined} aria-describedby={why ? 'tod-start-hint' : undefined} className="btn-primary tod-go w-full"><ui.Icons.Play /> {todTx(ui, 'Начать игру')}</button>
+            {why && <p id="tod-start-hint" className="ui-error" role={block ? 'alert' : undefined}>{why}</p>}
           </div>
         </div>
         <ui.RoomStrip players={list} devices={deviceCount || 1} />
       </main>
-      <TodAdultModal ui={ui} open={warn} onOk={() => { setWarn(false); go(); }} onCancel={() => { ui.SoundFX.click(); setWarn(false); }} />
+      <TodPactModal ui={ui} open={warn} opts={{ hard: cfg.hard, tone: cfg.tone, bank: stake.bank }} onOk={() => { setWarn(false); go(); }} onCancel={() => { ui.SoundFX.click(); setWarn(false); }} />
       <ui.AppFooter divider={false} />
     </div>
   );
@@ -482,13 +539,40 @@ const TodBurst = () => (
 );
 
 // «ведущий-насмешник»: лицо меняется от события, реплика — в пузыре; у «Острого» тона пузырь красный и подрагивает
-const TOD_HECKLE_FACE = { turn_start: '🎤', chose_truth: '🧐', chose_dare: '😈', level_easy: '🐣', level_medium: '😏', level_hard: '🔥', done: '👏', done_hard: '🤯', skip_1: '🐔', skip_2: '🐔', skip_3: '🤡', skip_hard: '🙈', redeem: '🫡', same_type_streak: '🥱', easy_only: '🍼', deck_cycle: '🔄', game_end: '🏁' };
+const TOD_HECKLE_FACE = { turn_start: '🎤', chose_truth: '🧐', chose_dare: '😈', level_easy: '🐣', level_medium: '😏', level_hard: '🔥', done: '👏', done_hard: '🤯', skip_1: '🐔', skip_2: '🐔', skip_3: '🤡', skip_hard: '🙈', swap: '🤝', redeem: '🫡', same_type_streak: '🥱', easy_only: '🍼', deck_cycle: '🔄', game_end: '🏁' };
 const TodHeckle = ({ text, ev, tone }) => (
   <div key={ev ? ev.seq : 0} className={`tod-heckle ${tone === 2 ? 'is-spicy' : ''}`}>
     <span aria-hidden="true" className="tod-heckle-face">{TOD_HECKLE_FACE[ev && ev.k] || '😏'}</span>
     <p className="tod-banter">{text}</p>
   </div>
 );
+
+// список «кто сколько должен банку»; pay(сумма, номер) — необязательная кнопка справа
+const TodDebts = ({ st, bank, pay }) => (
+  <ul className="tod-debts">
+    {st.pl.map((p, i) => { const n = todDebt(st.stat[i], bank); const sum = <b className={n ? 'tod-fine' : ''}>{todUah(n)}</b>; const link = pay && n > 0 ? pay(n, p) : null; // с кнопкой сумма уходит под имя: на узком экране имя не режется
+      return <li key={p.id || i}><TodAvatar p={p} i={i} /><span className="tod-debt-n"><span>{p.name}</span><small>🐔 {todSkips(st.stat[i])}{link && <> · {sum}</>}</small></span>{link || sum}</li>; })}
+  </ul>
+);
+
+// банк в итогах: кто забирает, кто сколько должен, ссылка и QR Банки. Деньги идут мимо игры: люди платят сами
+const TodBankResult = ({ ui, st }) => {
+  const [qr, setQr] = React.useState(false);
+  const r = todBankSettle(st); if (!r) return null; const bank = st.opts.bank;
+  const names = r.winners.map(i => st.pl[i].name).join(', ');
+  if (!r.total) return <section className="tod-bank" aria-label={tr("Банк")}><span aria-hidden="true" className="tod-bank-ico">💰</span><h2 className="tod-bank-t">{tr("Банк пуст")}</h2><p className="ui-hint">{tr("Никто ничего не пропустил. Деньги целы, совесть чиста.")}</p></section>;
+  return (
+    <section className="tod-bank" aria-label={tr("Банк")}>
+      <span aria-hidden="true" className="tod-bank-ico">💰</span>
+      <h2 className="tod-bank-t">{todUah(r.total)}</h2>
+      <p className="tod-bank-w">{r.winners.length > 1 ? tf("Ничья, банк делят поровну: {v0} — по {v1}", { v0: names, v1: todUah(r.share) }) : tf("Банк забирает {v0}", { v0: names })}</p>
+      <p className="ui-hint">{tr("Меньше всего пропусков. При равенстве — больше выполненных заданий, затем жёстких.")}</p>
+      <TodDebts st={st} bank={bank} pay={bank.url ? (n, p) => <a href={todJarPay(bank.url, n)} target="_blank" rel="noopener noreferrer" aria-label={tf("{v0}: закинуть {v1} в Банку", { v0: p.name, v1: todUah(n) })} className="btn-secondary btn-sm">{tr("В Банку")}</a> : null} />
+      {bank.url && ui.QrSvg && (qr ? <ui.QrSvg text={bank.url} label={tr("QR-код Банки monobank")} /> : <button type="button" onClick={() => { ui.SoundFX.click(); setQr(true); }} className="btn-secondary w-full">{tr("Показать QR-код Банки")}</button>)}
+      <p className="ui-hint">{bank.url ? tr("Проверьте сумму перед оплатой. Хозяин Банки переводит деньги победителю. ASK ME в расчётах не участвует.") : tr("Должники переводят деньги победителю напрямую. ASK ME в расчётах не участвует.")}</p>
+    </section>
+  );
+};
 
 // игровой экран #/tod/play. Действия отдаются без seq (его подставляет приложение); banter — уже выбранная реплика (или '').
 // «Ход игрока» стоит прямо на карточке с заданием (пока карточки нет — компактной строкой), всё содержимое карточки выровнено по центру.
@@ -510,6 +594,9 @@ export const TodGame = ({ ui, state, banter, cardText, levelAvail, onAction, onE
   const evNow = st.ev && st.ev.seq === st.seq ? st.ev.k : '';
   const win = evNow === 'done' || evNow === 'done_hard' || evNow === 'redeem'; const flop = /^skip_/.test(evNow);
   const close = () => { ui.SoundFX.click(); setAsk(false); };
+  // игра на деньги: сумма банка в шапке (нажатие — кто сколько должен), цена на кнопке «Пропустить», а после пропуска — сколько ушло в банк
+  const bank = st.opts.bank || null; const [bankOpen, setBankOpen] = React.useState(false);
+  const lastPool = flop && st.log.length ? st.log[st.log.length - 1][1] : '';
   const turnTitle = <h2 key={st.turn + ':' + st.seq} className="tod-turn break-words" aria-live="polite">{todTx(ui, 'Ход игрока:')} {me.name}</h2>;
 
   const rosterEl = (
@@ -564,7 +651,7 @@ export const TodGame = ({ ui, state, banter, cardText, levelAvail, onAction, onE
       <TodAvatar p={me} i={st.turn} big />
       <div className="tod-stage-txt">
         {turnTitle}
-        <p className="tod-stage-hint">{st.phase === 'level' ? todTx(ui, 'Выбери уровень задания') : todTx(ui, 'Что выберешь: правду или действие?')}</p>
+        <p className="tod-stage-hint">{bank && lastPool ? <><b className="tod-fine">{tf("−{v0} в банк", { v0: todUah(todFineFor(bank, lastPool)) })}</b> · {tr("Выбирай снова")}</> : st.phase === 'level' ? todTx(ui, 'Выбери уровень задания') : todTx(ui, 'Что выберешь: правду или действие?')}</p>
       </div>
       {win && <TodBurst key={'b' + st.seq} />}
       {flop && <span key={'f' + st.seq} className="tod-egg" aria-hidden="true">🐔</span>}
@@ -573,17 +660,19 @@ export const TodGame = ({ ui, state, banter, cardText, levelAvail, onAction, onE
   const heckleEl = banter ? <TodHeckle text={banter} ev={st.ev} tone={st.opts.tone} /> : null;
   const actionsEl = st.phase === 'card' && st.card && (
     <div className="tod-actions">
-      <button type="button" onClick={() => act({ t: 'skip' })} className="btn-secondary w-full"><span aria-hidden="true">🐔</span> {todTx(ui, 'Пропустить')}</button>
+      <button type="button" onClick={() => act({ t: 'skip' })} className="btn-secondary w-full"><span aria-hidden="true">🐔</span> <span className="tod-skip">{todTx(ui, 'Пропустить')}<small className={bank ? 'tod-fine' : ''}>{bank ? '−' + todUah(todFineFor(bank, st.card.pool)) : tr("с позором")}</small></span></button>
       <button type="button" onClick={() => act({ t: 'done' })} className="btn-primary w-full"><ui.Icons.Check /> {todTx(ui, st.card.pool === 'truth' ? tr("Ответил(а)") : tr("Выполнено"))}</button>
+      {(st.card.pool !== 'truth' || text === null) && <button type="button" onClick={() => act(text === null ? { t: 'swap', gone: true } : { t: 'swap' })} className="btn-text tod-swap">{text === null ? tr("Заменить карточку без пропуска") : <>✋ {tr("Другой против или опасно? Заменить")}</>}</button>}
     </div>
   );
   return (
     <div className="safe-screen tod-play w-full flex flex-col items-center fade-in relative z-10">
       <ui.GameHeader {...ui.hdr} wide={desktop} onBack={() => { ui.SoundFX.click(); setAsk(true); }} onMenu={() => { ui.SoundFX.click(); setAsk(true); }} />
       <main className={`tod-play-main w-full max-w-md flex flex-col gap-4 pt-2 pb-2 ${desktop ? 'lg:max-w-5xl' : ''}`}>
-        <div className="tod-titlebar">
+        <div className={`tod-titlebar ${bank ? 'is-money' : ''}`}>
           <h1 className="tod-title-main">{todTx(ui, 'Правда или действие')}</h1>
           <p className="tod-title-sub">{tf("Круг {v0}", { v0: round })}</p>
+          {bank && <button type="button" onClick={() => { ui.SoundFX.click(); setBankOpen(true); }} aria-label={tf("Банк: {v0}. Кто сколько должен", { v0: todUah(todBankTotal(st)) })} className="tod-bank-chip"><span aria-hidden="true">💰</span> <b key={todBankTotal(st)}>{todUah(todBankTotal(st))}</b></button>}
         </div>
         {desktop ? (
           <div className="tod-desk">
@@ -594,7 +683,14 @@ export const TodGame = ({ ui, state, banter, cardText, levelAvail, onAction, onE
       </main>
       <ui.GameExitDialog isOpen={ask} onClose={close} title={todTx(ui, 'Вы действительно хотите закончить игру?')}
         onPause={() => { ui.SoundFX.click(); setAsk(false); onPause(); }} onExit={() => { ui.SoundFX.click(); setAsk(false); onEnd(); }}
-        note={todTx(ui, 'Если выйти, партия закончится для всех, а итоги откроются сразу.')} />
+        note={todTx(ui, 'Если выйти, партия закончится для всех, а итоги откроются сразу.')} warn={bank && turns % st.pl.length ? tr("Круг не доигран: у кого-то было меньше ходов. Для честного банка лучше доиграть его.") : undefined} />
+      {bank && <ui.PopupModal isOpen={bankOpen} onClose={() => { ui.SoundFX.click(); setBankOpen(false); }}>
+        <div className="flex flex-col gap-4 pt-1 text-left">
+          <h3 className="text-xl font-bold text-white pr-8">{tf("В банке {v0}", { v0: todUah(todBankTotal(st)) })}</h3>
+          <TodDebts st={st} bank={bank} />
+          <p className="ui-hint">{tf("Пропуск правды — {v0}, действия — {v1}. Рассчитаетесь в конце игры.", { v0: todUah(bank.t), v1: todUah(bank.d) })}</p>
+        </div>
+      </ui.PopupModal>}
     </div>
   );
 };
@@ -631,6 +727,7 @@ export const TodResults = ({ ui, state, titles, onAgain, onMenu, banner }) => {
           </ul>
         </header>
         {banner}
+        <TodBankResult ui={ui} st={st} />
         {maxDone > 0 && (
           <section className="flex flex-col gap-3" aria-label={todTx(ui, 'Подиум')}>
             <ol className={`tod-podium tod-podium-${top.length}`}>

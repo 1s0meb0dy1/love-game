@@ -107,7 +107,7 @@ T('legal: страница «Авторские права» с © и псевд
     const { TOD_EVENTS, TOD_BANTER, TOD_TITLES } = B; const L = Array.isArray(TOD_BANTER) ? TOD_BANTER : [];
     const cnt = (ev, tone) => L.filter(l => l.ev === ev && l.tone === tone).length;
     const thin = (TOD_EVENTS || []).filter(ev => cnt(ev, 1) < 4 || cnt(ev, 2) < 3);
-    T('tod-banter: у каждого события >=4 реплик тона 1 и >=3 тона 2' + (thin.length ? ' — мало: ' + thin.join(', ') : ''), TOD_EVENTS.length === 17 && thin.length === 0);
+    T('tod-banter: у каждого события >=4 реплик тона 1 и >=3 тона 2' + (thin.length ? ' — мало: ' + thin.join(', ') : ''), TOD_EVENTS.length === 18 && thin.length === 0);
     T('tod-banter: id уникальны, ev из TOD_EVENTS, tone 1|2, текст 8..140 знаков', dup(L.map(l => l.id)).length === 0 && L.every(l => TOD_EVENTS.includes(l.ev) && (l.tone === 1 || l.tone === 2) && typeof l.text === 'string' && l.text.length >= 8 && l.text.length <= 140));
     const badSub = L.filter(l => [...l.text.matchAll(/\{([^}]*)\}/g)].some(m => m[1] !== 'name' && !/^[^{}|]+\|[^{}|]+$/.test(m[1])) || /[{}]/.test(l.text.replace(/\{[^{}]*\}/g, '')));
     T('tod-banter: в тексте только {name} и {a|b} с непустыми обеими формами' + (badSub.length ? ' — ' + badSub.map(l => l.id).join(', ') : ''), badSub.length === 0);

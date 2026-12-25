@@ -4,7 +4,7 @@ const res = []; const T = (n, c) => res.push((c ? 'PASS ' : 'FAIL ') + n);
 const finish = () => { console.log(res.join('\n')); console.log('--- captured runtime errors: 0'); process.exit(res.some(l => l.startsWith('FAIL')) ? 1 : 0); };
 const NAMES = ['todBuildDeck', 'todStart', 'todApply', 'TOD_PAUSE_KEY', 'TOD_PAUSE_TTL', 'todPauseRead', 'todPauseWrite', 'todPauseClear'];
 let M = null;
-try { M = loadTod(['tod/model.js', 'tod/deck.js', 'tod/engine.js', 'tod/pause.js'], NAMES); } catch (e) { T('модуль src/tod/pause.js загружается: ' + (e && e.message), false); finish(); }
+try { M = loadTod(['tod/model.js', 'tod/deck.js', 'tod/bank.js', 'tod/engine.js', 'tod/pause.js'], NAMES); } catch (e) { T('модуль src/tod/pause.js загружается: ' + (e && e.message), false); finish(); }
 const { todBuildDeck, todStart, todApply, TOD_PAUSE_KEY, TOD_PAUSE_TTL, todPauseRead, todPauseWrite, todPauseClear } = M;
 
 const cards = []; ['truth', 'dare'].forEach(type => ['easy', 'medium', 'hard'].forEach(d => { for (let i = 0; i < 5; i++) cards.push({ id: `td_${type[0]}${d[0]}${i}`, type, difficulty: d, text: 'x', isActive: true }); }));

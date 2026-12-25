@@ -41,7 +41,7 @@ const finishGame = async (A) => { await step(A, 'Меню'); await A.press('Вы
     T('перезагрузка адреса #/tod/results без игры -> главная (состояния нет)', A.hashNow() === '#/' && !A.text().includes('Зал позора'));
     done(A);
 
-    A = await boot({ lang: 'uk', hash: '#/tod' }); await A.press('Почати гру', 500); await step(A, 'Меню'); await A.press('Вийти', 500);
+    A = await boot({ lang: 'uk', hash: '#/tod' }); await A.press('Почати гру', 500); await A.press('Угоду прийнято, почати', 500); await step(A, 'Меню'); await A.press('Вийти', 500);
     T('украинский интерфейс: итоги переведены', A.hashNow() === '#/tod/results' && A.text().includes('Зала ганьби') && A.text().includes('Зіграти ще') && !A.text().includes('Сыграть'));
     done(A);
   } catch (e) { T('сценарий выполнился без исключений: ' + (e && e.stack), false); }

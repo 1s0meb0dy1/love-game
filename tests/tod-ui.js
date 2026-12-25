@@ -39,7 +39,7 @@ const boot = async ({ names = ['Макс', 'Аня'], seed = DEFAULT_DB, hash = 
   const cardBody = () => { const c = E.D.querySelector('.tod-flip-in p'); return c ? norm(c.textContent) : null; };
   // лобби -> игра: экран режимов -> карточка режима -> «Начать игру» (+ подтверждение 18+, если оно появится)
   const toLobby = async () => { await press('Правда или действие', 500); };
-  const startGame = async () => { await press('Начать игру', 500); const ok = btn('Нам есть 18, начать'); if (ok) await tap(ok, 500); };
+  const startGame = async () => { await press('Начать игру', 500); const ok = btn('Нам есть 18, начать') || btn('Уговор принят, начать'); if (ok) await tap(ok, 500); };
   const close = () => { try { E.w.close(); } catch (e) {} };
   return Object.assign(E, { db, btn, tap, press, text, heading, chickens, banter, cardBody, toLobby, startGame, close, hashNow: () => E.w.location.hash });
 };

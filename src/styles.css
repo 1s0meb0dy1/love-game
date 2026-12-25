@@ -1598,3 +1598,48 @@ html[data-theme='light'] .tod-heckle .tod-banter::before { background: #f3e2f3; 
   :root .tod-play .is-pick .tod-pick-sub { font-size: 0.9375rem; }
 }
 @media (max-width: 345px) { :root .tod-play .is-pick .tod-pick-name { font-size: 1rem; } }
+
+/* ═══ «Правда чи дія»: угода перед грою та гра на гроші ═══ */
+:root .tod-pact { display: flex; flex-direction: column; gap: 1rem; padding-top: 0.25rem; text-align: left; }
+:root .tod-pact-list { display: flex; flex-direction: column; gap: 0.75rem; }
+:root .tod-pact-list > li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: 0.5rem; align-items: start; font-size: 0.9375rem; line-height: 1.45; color: var(--text); }
+:root .tod-pact-list > li > span:first-child { font-size: 1.25rem; line-height: 1.2; }
+:root .tod-pact-adult { padding: 0.75rem 1rem; border-radius: var(--r-control); border: 1px solid rgb(255 176 97 / 0.5); background: rgb(255 176 97 / 0.1); font-size: 0.875rem; line-height: 1.45; color: var(--text); }
+:root .tod-pact-adult b { color: var(--tint-ember, #ffe0b8); }
+/* «На що граємо»: ганьба або гроші; у режимі на гроші блок золотавий */
+:root .tod-stake { display: flex; flex-direction: column; gap: 0.875rem; padding: 1.25rem; border-radius: var(--r-surface); border: 1px solid var(--line-strong); background: rgb(var(--ink-rgb) / 0.04); }
+:root .tod-stake.is-money { border-color: rgb(255 214 79 / 0.5); background: radial-gradient(120% 90% at 100% 0%, rgb(255 214 79 / 0.14), transparent 62%), rgb(var(--ink-rgb) / 0.04); }
+:root .tod-price { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; justify-content: space-between; }
+:root .tod-price-in { position: relative; display: block; }
+:root .tod-price-in > input[type="text"]:not([type="range"]) { padding-right: 3.25rem; font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+:root .tod-price-in > i { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 0.875rem; font-weight: 600; color: var(--text-3); pointer-events: none; }
+/* хід: сума банку в шапці, ціна на кнопці «Пропустити», заміна картки */
+:root .tod-fine { color: var(--gold-ink, #ffd64f); font-variant-numeric: tabular-nums; }
+:root .tod-bank-chip { position: relative; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 32px; padding: 0 0.75rem; border-radius: 999px; border: 1px solid rgb(255 214 79 / 0.55); background: rgb(255 214 79 / 0.12); color: var(--gold-ink, #ffd64f); font-size: 0.875rem; font-weight: 700; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
+:root .tod-bank-chip::after { content: ''; position: absolute; inset: -6px 0; }
+:root .tod-bank-chip > b { animation: todBankPop 0.45s var(--ease-out) both; }
+@keyframes todBankPop { 0% { transform: scale(1.35); } 100% { transform: none; } }
+:root .tod-skip { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+:root .tod-skip > small { font-size: 0.8125rem; font-weight: 600; color: var(--text-3); }
+:root .tod-skip > small.tod-fine { color: var(--gold-ink, #ffd64f); }
+:root .tod-actions > .tod-swap { grid-column: 1 / -1; min-height: 44px; justify-content: center; font-size: 0.875rem; font-weight: 600; color: var(--text-2); }
+/* борги та банк у підсумках */
+:root .tod-debts { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+:root .tod-debts > li { display: flex; align-items: center; gap: 0.75rem; min-height: 52px; padding: 0.375rem 0.75rem; border-radius: var(--r-control); border: 1px solid var(--line); background: rgb(var(--ink-rgb) / 0.04); }
+:root .tod-debt-n { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; text-align: left; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+:root .tod-debt-n > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .tod-debt-n > small { font-size: 0.8125rem; font-weight: 500; color: var(--text-3); }
+:root .tod-debts b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root .tod-bank { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 1.25rem; border-radius: var(--r-hero); border: 1px solid rgb(255 214 79 / 0.55); text-align: center; background: radial-gradient(90% 80% at 50% 0%, rgb(255 214 79 / 0.2), transparent 64%), rgb(var(--ink-rgb) / 0.03); }
+:root .tod-bank-ico { font-size: 2.5rem; line-height: 1; }
+:root .tod-bank-t { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.15; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+:root .tod-bank-w { font-size: 1.125rem; line-height: 1.35; font-weight: 700; color: var(--text-strong); overflow-wrap: anywhere; }
+html[data-theme='light'] { --gold-ink: #7a5200; }
+@media (max-width: 1023.98px) {
+  :root .tod-titlebar { align-items: center; }
+  /* гра на гроші: поруч із сумою банку назва режиму не вміщується — вона лишається тільки для читалок */
+  :root .tod-titlebar.is-money > .tod-title-main { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root .tod-titlebar.is-money > .tod-title-sub { font-size: 0.9375rem; }
+  :root .tod-titlebar.is-money > .tod-title-sub::before { content: none; }
+}
+@media (prefers-reduced-motion: reduce) { :root .tod-bank-chip > b { animation: none; } }

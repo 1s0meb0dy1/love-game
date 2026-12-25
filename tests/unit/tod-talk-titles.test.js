@@ -4,7 +4,7 @@ const res = []; const T = (n, c) => res.push((c ? 'PASS ' : 'FAIL ') + n);
 const finish = () => { console.log(res.join('\n')); console.log('--- captured runtime errors: 0'); process.exit(res.some(l => l.startsWith('FAIL')) ? 1 : 0); };
 const NAMES = ['TOD_BANTER', 'TOD_TITLES', 'todBuildDeck', 'todStart', 'todApply', 'todExpand', 'todPickBanter', 'todTitles'];
 let M = null;
-try { M = loadTod(['content/tod-banter.js', 'tod/model.js', 'tod/deck.js', 'tod/engine.js', 'tod/talk.js', 'tod/titles.js'], NAMES); } catch (e) { T('модули talk.js и titles.js загружаются: ' + (e && e.message), false); finish(); }
+try { M = loadTod(['content/tod-banter.js', 'tod/model.js', 'tod/deck.js', 'tod/bank.js', 'tod/engine.js', 'tod/talk.js', 'tod/titles.js'], NAMES); } catch (e) { T('модули talk.js и titles.js загружаются: ' + (e && e.message), false); finish(); }
 const { TOD_BANTER, TOD_TITLES, todBuildDeck, todStart, todApply, todExpand, todPickBanter, todTitles } = M;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
