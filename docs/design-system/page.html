@@ -120,7 +120,7 @@ main.ds-main { min-width: 0; display: flex; flex-direction: column; gap: 3.5rem;
     <a href="#desktop">Компьютер</a>
     <a href="#motion">Движение</a>
     <a href="#theme">Темы</a>
-    <a href="#evening">Вечер</a>
+    <a href="#qcard">Карточка вопроса</a> <a href="#evening">Вечер</a>
     <a href="#room">Фон «комната»</a>
     <a href="#screens">Экраны</a> <a href="#icons">Иконки</a>
     <a href="#motifs">Логотип</a>
@@ -284,7 +284,7 @@ main.ds-main { min-width: 0; display: flex; flex-direction: column; gap: 3.5rem;
       </div>
       <div class="ds-board">
         <span class="tag diff-pill-1">Легкі</span><span class="tag diff-pill-2">Середні</span><span class="tag diff-pill-3">Глибокі</span>
-        <span class="tag turn-tag tag-rose"><i class="turn-dot"></i>Відповідає: <span class="turn-name">Аня</span></span>
+        <span class="tag turn-tag tag-rose"><span class="turn-dot turn-ava" data-ava="👩" aria-hidden="true"></span>Відповідає: <span class="turn-name">Аня</span></span>
         <span class="owner-zone-note" style="margin-left:0">бачите лише ви</span>
       </div>
       <div class="ds-board">
@@ -304,11 +304,11 @@ main.ds-main { min-width: 0; display: flex; flex-direction: column; gap: 3.5rem;
       </div>
       <div class="ds-board grid2">
         <button class="opt-card opt-brand"><span style="font-size:1.6rem">💬</span><span><b style="color:#fff">Звичайний режим</b><br><span class="ui-hint">Питання по черзі</span></span></button>
-        <button class="opt-card opt-ember"><span style="font-size:1.6rem">🎲</span><span><b style="color:#fff">Правда чи дія</b><br><span class="ui-hint">Картки трьох рівнів</span></span></button>
+        <button class="opt-card opt-orchid"><span style="font-size:1.6rem">🎲</span><span><b style="color:#fff">Правда чи дія</b><br><span class="ui-hint">Картки трьох рівнів</span></span></button>
         <button class="card-btn"><b style="color:#fff">Картка-кнопка</b><span class="ui-hint"><code>card-btn</code></span></button>
         <button class="card-btn accent"><b style="color:#fff">Акцентна картка</b><span class="ui-hint"><code>card-btn accent</code></span></button>
-        <button class="tile topic-pill-active"><span>🤝 Довіра</span><span>24</span></button>
-        <button class="tile topic-pill-inactive"><span>🌿 Тіло</span><span>18</span></button>
+        <button class="tile topic topic-pill-active" aria-pressed="true"><div><span>🤝</span> <span class="topic-t">Довіра</span></div><span class="topic-n text-xs font-bold">24</span></button>
+        <button class="tile topic topic-pill-inactive" aria-pressed="false"><div><span>🌿</span> <span class="topic-t">Тіло</span></div><span class="topic-n text-xs font-bold">18</span></button>
       </div>
       <div class="ds-board grid2">
         <div class="fx-card is-on"><div style="display:flex;gap:.75rem;align-items:center"><span class="fx-ico">⏱️</span><b style="color:#fff">Таймер</b></div><div class="fx-body"><span class="ui-hint"><code>fx-card is-on</code> — включённое усложнение</span></div></div>
@@ -381,19 +381,19 @@ main.ds-main { min-width: 0; display: flex; flex-direction: column; gap: 3.5rem;
       <p class="ds-lead">Режим со своими уровнями (<code>--tod-easy/medium/hard</code>), аватарами и ведущим-насмешником. Лобби листается; ход на телефоне — ровно один экран.</p>
       <h3>Лобби</h3>
       <div class="ds-board grid2" style="align-items:start">
-        <div class="tod-hero ds-narrow"><div class="tod-fan"><button type="button" class="tod-face tod-face-truth" aria-label="Правда — приклад"><span class="tod-face-in"><span class="tod-face-front"><span class="tod-face-ico">💬</span><span class="tod-face-name">Правда</span><span class="tod-face-hint">Натисни — приклад</span></span><span class="tod-face-back"><span class="tod-face-back-t">Правда</span><span class="tod-face-q">Яку свою звичку ти приховуєш навіть від близьких?</span></span></span></button><button type="button" class="tod-face tod-face-dare" aria-label="Дія — приклад"><span class="tod-face-in"><span class="tod-face-front"><span class="tod-face-ico">🎯</span><span class="tod-face-name">Дія</span><span class="tod-face-hint">Натисни — приклад</span></span><span class="tod-face-back"><span class="tod-face-back-t">Дія</span><span class="tod-face-q">Покажи без слів свій ранок — інші вгадують.</span></span></span></button></div><p class="tod-hero-title">Обирай. Ризикуй. Не пропускай.</p><p class="tod-hero-meta">У колоді: 40 правд · 40 дій</p></div>
-        <div class="tod-rules"><div class="tod-rule tod-rule-lock"><span class="tod-rule-ico"><span class="tod-lockdemo"><i></i><i></i><i></i><b>🔒</b></span></span><span><b style="color:#fff">«Правда» — не більше 3 разів поспіль</b><br><span class="ui-hint">Після третьої правди поспіль наступний хід — лише «Дія».</span></span></div><div class="tod-rule"><span class="tod-rule-ico">🐔</span><span><b style="color:#fff">Пропуск — це ганьба</b><br><span class="ui-hint">Пропуски потрапляють до «Зали ганьби».</span></span></div><div class="tod-rule"><span class="tod-rule-ico">🔥</span><span><b style="color:#fff">У дії три рівні</b><br><span class="ui-hint">Легко, середньо й жорстко.</span></span></div></div>
+        <div class="tod-hero ds-narrow"><div class="tod-fan"><button type="button" class="tod-face tod-face-truth" aria-label="Правда — приклад"><span class="tod-face-in"><span class="tod-face-front"><span class="tod-face-ico"><svg class="tod-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.8A2.8 2.8 0 0 1 6.8 4h10.4A2.8 2.8 0 0 1 20 6.8v6.9a2.8 2.8 0 0 1-2.8 2.8H12l-4.6 3.7v-3.7h-.6A2.8 2.8 0 0 1 4 13.7z"/><path d="M12 13.3l-2.7-2.6a1.7 1.7 0 0 1 2.4-2.4l.3.3.3-.3a1.7 1.7 0 0 1 2.4 2.4z" fill="currentColor" stroke="none"/></svg></span><span class="tod-face-name">Правда</span><span class="tod-face-hint">Натисни — приклад</span></span><span class="tod-face-back"><span class="tod-face-back-t">Правда</span><span class="tod-face-q">Яку свою звичку ти приховуєш навіть від близьких?</span></span></span></button><button type="button" class="tod-face tod-face-dare" aria-label="Дія — приклад"><span class="tod-face-in"><span class="tod-face-front"><span class="tod-face-ico"><svg class="tod-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 3 5.4 13.2h5.4L9.9 21l8.7-11.1h-5.7z" fill="currentColor" fill-opacity="0.22"/></svg></span><span class="tod-face-name">Дія</span><span class="tod-face-hint">Натисни — приклад</span></span><span class="tod-face-back"><span class="tod-face-back-t">Дія</span><span class="tod-face-q">Покажи без слів свій ранок — інші вгадують.</span></span></span></button></div><p class="tod-hero-title">Обирай. Ризикуй. Не пропускай.</p><p class="tod-hero-meta">У колоді: 40 правд · 40 дій</p></div>
+        <div class="tod-rules"><div class="tod-rule tod-rule-lock"><span class="tod-rule-ico"><span class="tod-lockdemo"><i></i><i></i><i></i><b><svg class="tod-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5M12 14.4v2"/></svg></b></span></span><span><b style="color:#fff">«Правда» — не більше 3 разів поспіль</b><br><span class="ui-hint">Після третьої правди поспіль наступний хід — лише «Дія».</span></span></div><div class="tod-rule"><span class="tod-rule-ico">🐔</span><span><b style="color:#fff">Пропуск — це ганьба</b><br><span class="ui-hint">Пропуски потрапляють до «Зали ганьби».</span></span></div><div class="tod-rule"><span class="tod-rule-ico">🔥</span><span><b style="color:#fff">У дії три рівні</b><br><span class="ui-hint">Легко, середньо й жорстко.</span></span></div></div>
       </div>
       <p class="ds-spec">Веер <code>tod-fan</code> из двух <code>tod-face</code> покачивается; нажатие переворачивает карточку (<code>is-flipped</code>) и показывает пример — нажмите. Правила — <code>tod-rule</code>, главное с замком — <code>tod-rule-lock</code> с анимацией <code>tod-lockdemo</code>. «Начать игру» в лобби — обычная <code>btn-primary</code> (<code>tod-go</code> больше не пульсирует).</p>
       <h3>Ход</h3>
       <div class="ds-board col">
         <ul class="tod-roster" aria-label="Гравці"><li class="chip is-on tod-now" aria-current="true"><span class="tod-avatar" style="--h:345">👨</span><span class="tod-name">Аня</span><span class="tod-chicken">🐔 0</span></li><li class="chip"><span class="tod-avatar" style="--h:28">👩</span><span class="tod-name">Макс</span><span class="tod-chicken">🐔 1</span></li><li class="chip"><span class="tod-avatar" style="--h:275">👨</span><span class="tod-name">Оля</span><span class="tod-chicken">🐔 0</span></li></ul>
-        <div class="grid grid-cols-2 gap-3 ds-narrow"><button class="opt-card opt-brand tod-pick"><span class="tod-pick-ico">💬</span><span class="font-bold text-white text-lg">Правда</span><span class="tod-pick-sub">Відповідай чесно</span><span class="tod-pips"><i class="on"></i><i></i><i></i></span></button><button class="opt-card opt-ember tod-pick"><span class="tod-pick-ico">🎯</span><span class="font-bold text-white text-lg">Дія</span><span class="tod-pick-sub">Виконай завдання</span></button></div>
-        <div class="grid grid-cols-2 gap-3 ds-narrow"><button class="opt-card opt-brand tod-pick is-locked" aria-disabled="true"><span class="tod-pick-ico">🔒</span><span class="font-bold text-white text-lg">Правда</span><span class="tod-pick-sub">Закрита: тричі поспіль</span><span class="tod-pips is-locked"><i class="on"></i><i class="on"></i><i class="on"></i></span></button><button class="opt-card opt-ember tod-pick tod-attn"><span class="tod-pick-ico">🎯</span><span class="font-bold text-white text-lg">Дія</span><span class="tod-pick-sub">Тепер лише вона</span></button></div>
+        <div class="grid grid-cols-2 gap-3 ds-narrow"><button class="opt-card tod-pick tod-pick-truth"><span class="tod-pick-ico"><svg class="tod-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.8A2.8 2.8 0 0 1 6.8 4h10.4A2.8 2.8 0 0 1 20 6.8v6.9a2.8 2.8 0 0 1-2.8 2.8H12l-4.6 3.7v-3.7h-.6A2.8 2.8 0 0 1 4 13.7z"/><path d="M12 13.3l-2.7-2.6a1.7 1.7 0 0 1 2.4-2.4l.3.3.3-.3a1.7 1.7 0 0 1 2.4 2.4z" fill="currentColor" stroke="none"/></svg></span><span class="tod-pick-name">Правда</span><span class="tod-pick-sub">Відповідай чесно</span><span class="tod-pips"><i class="on"></i><i></i><i></i></span></button><button class="opt-card tod-pick tod-pick-dare"><span class="tod-pick-ico"><svg class="tod-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 3 5.4 13.2h5.4L9.9 21l8.7-11.1h-5.7z" fill="currentColor" fill-opacity="0.22"/></svg></span><span class="tod-pick-name">Дія</span><span class="tod-pick-sub">Виконай завдання</span></button></div>
+        <div class="grid grid-cols-2 gap-3 ds-narrow"><button class="opt-card tod-pick tod-pick-truth is-locked" aria-disabled="true"><span class="tod-pick-ico"><svg class="tod-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5M12 14.4v2"/></svg></span><span class="tod-pick-name">Правда</span><span class="tod-pick-sub">Закрита: тричі поспіль</span><span class="tod-pips is-locked"><i class="on"></i><i class="on"></i><i class="on"></i></span></button><button class="opt-card tod-pick tod-pick-dare tod-attn"><span class="tod-pick-ico"><svg class="tod-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 3 5.4 13.2h5.4L9.9 21l8.7-11.1h-5.7z" fill="currentColor" fill-opacity="0.22"/></svg></span><span class="tod-pick-name">Дія</span><span class="tod-pick-sub">Тепер лише вона</span></button></div>
         <div class="tod-choose ds-narrow"><button class="btn-tile tod-lvl tod-lvl-easy tod-heat w-full justify-between"><span class="flex items-center gap-3"><span class="tod-lvl-dots"><i class="on"></i><i></i><i></i></span><span>Легко</span></span><span class="text-xs text-zinc-400 font-semibold">Розминка</span></button><button class="btn-tile tod-lvl tod-lvl-medium tod-heat w-full justify-between"><span class="flex items-center gap-3"><span class="tod-lvl-dots"><i class="on"></i><i class="on"></i><i></i></span><span>Середньо</span></span><span class="text-xs text-zinc-400 font-semibold">Гарячіше</span></button><button class="btn-tile tod-lvl tod-lvl-hard tod-heat w-full justify-between" disabled><span class="flex items-center gap-3"><span class="tod-lvl-dots"><i class="on"></i><i class="on"></i><i class="on"></i></span><span>Жорстко</span></span><span class="text-xs text-zinc-400 font-semibold">поки порожньо</span></button></div>
         <div class="tod-stage ds-narrow"><span class="tod-avatar tod-avatar-lg" style="--h:345">👨</span><h2 class="tod-turn">Хід гравця: Аня</h2></div>
       </div>
-      <p class="ds-spec">Игроки — <code>tod-roster</code> из <code>chip</code> с аватаром и счётчиком 🐔; у того, чей ход, — <code>is-on tod-now</code> и <code>aria-current</code>. Выбор — две <code>tod-pick</code>: точки <code>tod-pips</code> считают «Правды» подряд; после трёх «Правда» заперта (<code>is-locked</code>, пунктир, 🔒, тряска <code>tod-nope</code> и предупреждение), а «Действие» подсвечено (<code>tod-attn</code>). Уровень — <code>btn-tile tod-lvl tod-heat</code>, рамка цвета уровня. Пока карточки нет, имя игрока — компактная строка <code>tod-stage</code>.</p>
+      <p class="ds-spec">Игроки — <code>tod-roster</code> из <code>chip</code> с аватаром и счётчиком 🐔; у того, чей ход, — <code>is-on tod-now</code> и <code>aria-current</code>. Выбор — две <code>tod-pick</code>: точки <code>tod-pips</code> считают «Правды» подряд; после трёх «Правда» заперта (<code>is-locked</code>, пунктир, замок, тряска <code>tod-nope</code> и предупреждение), а «Действие» подсвечено (<code>tod-attn</code>). Уровень — <code>btn-tile tod-lvl tod-heat</code>, рамка цвета уровня. Пока карточки нет, имя игрока — компактная строка <code>tod-stage</code>.</p>
       <h3>Карточка и подколка</h3>
       <div class="ds-board grid2" style="align-items:start">
         <div class="ds-narrow flex flex-col gap-3"><div class="tod-card tod-card-medium rounded-[24px] border border-white/10 bg-white/[0.05] flex flex-col" style="min-height:17rem"><div class="tod-card-turn"><span class="tod-avatar" style="--h:345">👨</span><h2 class="tod-turn">Хід гравця: Аня</h2></div><span class="tod-lvl tod-lvl-medium"><span class="tod-lvl-dots"><i class="on"></i><i class="on"></i><i></i></span><span>Правда · Середньо</span></span><p class="text-xl leading-snug text-white">Про що ти мовчиш найдовше, хоча дуже хочеться розповісти?</p></div><div class="tod-actions grid grid-cols-2 gap-3"><button class="btn-primary w-full"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg> Відповів(ла)</button><button class="btn-secondary w-full">🐔 Пропустити</button></div></div>
@@ -413,6 +413,9 @@ main.ds-main { min-width: 0; display: flex; flex-direction: column; gap: 3.5rem;
       <p class="ds-lead">История партий сессии (<code>#/history</code>): сводка, лента по дням, у незаконченной — «Продолжить игру».</p>
       <div class="ds-board grid2" style="align-items:start">
         <section class="hist-hero"><p class="hist-hero-n">6</p><p class="hist-hero-l">ігор зіграно у вашій сесії</p><ul class="hist-stats"><li class="hist-stat"><span class="hist-stat-v">84</span><span class="hist-stat-l">питань пройдено</span></li><li class="hist-stat"><span class="hist-stat-v">5</span><span class="hist-stat-l">пропусків</span></li><li class="hist-stat"><span class="hist-stat-v">❤️</span><span class="hist-stat-l">Романтика</span></li></ul></section>
+        <p class="ds-spec"><code>hist-hero</code> — сводка сессии. Ниже лента <code>hist-list</code> из карточек <code>hist-card</code> (<code>is-last</code> — последняя партия, действия в <code>hist-card-foot</code>), пустое состояние — <code>hist-empty</code>.</p>
+      </div>
+    </section>
 
     <section class="ds-sec" id="intro">
       <h2>Знакомство «сторис»</h2>
@@ -510,6 +513,27 @@ main.ds-main { min-width: 0; display: flex; flex-direction: column; gap: 3.5rem;
         <div class="ds-sw"><i style="background:#9e1238"></i><b>--rose-ink</b><span>#9e1238 · текст на розовом</span></div>
       </div>
       <p class="ds-spec">Альфа-слои пишутся через каналы: <code>rgb(var(--ink-rgb) / 0.06)</code> вместо <code>rgb(255 255 255 / 0.06)</code>, поверхности — <code>--surface-rgb</code>, <code>--night-rgb</code>. Tailwind-цвета <code>white</code>, <code>zinc-*</code>, <code>rose-50…400</code> берут значения из <code>--tw-white</code>, <code>--z-*</code>, <code>--r-*</code> и меняются вместе с темой. Светлые оттенки текста (<code>#ffd9b0</code> и т. п.) — через <code>--tint-ember|rose|orchid|ok</code>. Белый текст на розовой заливке остаётся белым. Не пишите новые цвета литералом: только токены.</p>
+      <p class="ds-spec">Heat 2.1: свечение уровня — <code>--glow-1/2/3-rgb</code>, отдельно от цвета текста <code>--lvl-N-rgb</code>. В «Світанку» вторичные кнопки, поля и карточки белые с мягкой тенью, без серых рамок.</p>
+    </section>
+
+    <section class="ds-sec" id="qcard">
+      <h2>Карточка вопроса и движение (Heat 2.1)</h2>
+      <p class="ds-lead">Вопрос — герой экрана: свечение и кромка цвета уровня, крупный текст по центру, действия всегда внизу карточки. Ход партии — под шапкой, а не под карточкой.</p>
+      <div class="ds-board col">
+        <div class="q-bar w-full" style="max-width:26rem"><span class="q-bar-track" aria-hidden="true"><i style="flex-grow:4"><b style="transform:scaleX(1)"></b></i><i style="flex-grow:12"><b style="transform:scaleX(.25)"></b></i><i style="flex-grow:11"><b style="transform:scaleX(0)"></b></i></span><p class="game-count"><b>7</b> <span>/</span> 27</p></div>
+        <div class="game-card q-card is-lvl-2 relative w-full rounded-[28px]" style="max-width:26rem;margin-top:1rem">
+          <div class="q-meta"><span class="q-topic"><span>❤️</span><span>Романтика</span></span><span class="q-lvl"><span class="q-lvl-dots"><i class="is-on"></i><i class="is-on"></i><i></i></span>Середні</span></div>
+          <div class="q-mid"><h2 class="q-text is-l" style="margin:0">Чи пам'ятаєте ви дату вашого першого знайомства?</h2><div class="tag lg tag-rose turn-tag"><span class="turn-dot turn-ava" data-ava="👩"></span>Відповідає: <span class="turn-name">Аня</span></div></div>
+          <div class="q-acts"><div class="q-help"><button class="btn-secondary"><!--ICON:Sparkles--> Ситуація</button><button class="btn-secondary"><!--ICON:Bulb--> Порада</button></div><button class="btn-ghost skip-btn w-full"><!--ICON:Skip--> Пропустити питання</button><p class="skip-note">Можна пропустити. Пояснювати не треба.</p></div>
+        </div>
+      </div>
+      <p class="ds-spec"><code>.q-card</code> + <code>.is-lvl-1/2/3</code>: текст и кромка — <code>--lvl-N-rgb</code>, свечение — <code>--glow-N-rgb</code> (в «Світанку» остаётся ярким, чтобы фон не был грязно-коричневым). Внутри <code>.q-meta</code> → <code>.q-mid</code> (тянется) → <code>.q-acts</code>. Размер текста <code>.q-text</code>: <code>is-l</code> до 60 знаков, <code>is-m</code> до 130, <code>is-s</code> длиннее.</p>
+      <p class="ds-spec"><code>.q-bar</code> — сегмент на каждую главу вечера, длина пропорциональна числу вопросов; без вечера одна полоса. Заполнение — <code>scaleX</code>.</p>
+      <div class="ds-board grid2">
+        <div class="ds-item"><div class="seg"><button class="seg-btn is-active">Пара</button><button class="seg-btn">Компанія</button></div><span class="ds-spec"><code>.seg</code>: одна плашка скользит к выбранному пункту 0,28 с (<code>:has()</code>, только transform); без поддержки — прежний вид</span></div>
+        <div class="ds-item"><div class="name-row"><input type="text" class="name-field" value="Аня" aria-label="Імʼя"><button class="name-ava" aria-label="Змінити значок">👩</button></div><span class="ds-spec"><code>.name-row</code>: значок игрока внутри поля, 44 px</span></div>
+        <div class="ds-item"><div class="start-dock" style="position:relative;inset:auto;margin:0;animation:none"><p class="start-dock-n"><b>2097</b> питань</p><button class="btn-primary"><!--ICON:Play--> Почати гру</button></div><span class="ds-spec"><code>.start-dock</code>: только телефон, главная; видна, пока основная кнопка ниже экрана. Есть сохранённая партия — предлагает продолжить</span></div>
+      </div>
     </section>
 
     <section class="ds-sec" id="evening">
@@ -590,7 +614,7 @@ main.ds-main { min-width: 0; display: flex; flex-direction: column; gap: 3.5rem;
         <li><b>Одна главная кнопка на экране</b> — <code>btn-primary</code>. «Начать игру» — primary, «Продолжить игру» — ghost.</li>
         <li><b>Шапка экрана</b>: «Назад» — <code>btn-icon</code> слева, заголовок h1 18 px по центру, справа — язык (<code>lang-btn</code>) или «Пригласить».</li>
         <li><b>Все касаемые элементы ≥ 44 px</b>; текстовые кнопки получают невидимое расширение.</li>
-        <li><b>Выбранное выглядит одинаково</b>: розовая рамка 65 %, заливка 15 %, текст <code>--rose-ink</code> — у чипа, плитки, пункта меню, «Для кого».</li>
+        <li><b>Выбранное выглядит одинаково</b>: розовая рамка 65 %, заливка 15 %, текст <code>--rose-ink</code> — у чипа, плитки, пункта меню, «Для кого». Исключение — темы на главной (<code>.topic</code>): их выбрано много сразу, поэтому выбранная — спокойная заливка с розовым числом, а снятая — пунктир и серый значок.</li>
         <li><b>Цвета только из токенов</b>. Новый цвет — сначала токен в <code>:root</code>, потом использование.</li>
         <li><b>Радиусы только из шкалы</b> 10 / 14 / 20 / 28 / таблетка.</li>
         <li><b>Текст не меньше 13 px</b>, регистр как в предложении, Unbounded — только для заголовков и цифр.</li>
@@ -609,6 +633,21 @@ main.ds-main { min-width: 0; display: flex; flex-direction: column; gap: 3.5rem;
     </section>
 
     <section class="ds-sec" id="changes">
+      <h2>Heat 2.1 (25.12.2026): полировка экранов</h2>
+      <div class="ds-table-wrap"><table class="ds-table">
+        <thead><tr><th>Было</th><th>Стало</th></tr></thead>
+        <tbody>
+          <tr><td>Полоса 4 px у края экрана и счётчик под карточкой</td><td><code>.q-bar</code> под шапкой: сегменты глав и «7 / 27»</td></tr>
+          <tr><td>Вопрос вверху карточки, три кнопки разного вида подряд</td><td><code>.q-card</code>: вопрос по центру, размер по длине; «Ситуація» и «Порада» рядом, «Пропустити» тихо под ними</td></tr>
+          <tr><td>Уровень — эмодзи-таблетка</td><td><code>.q-lvl</code>: точки и подпись, цвет уровня на кромке и в свечении</td></tr>
+          <tr><td>Вкладки переключались рывком</td><td><code>.seg</code>: плашка скользит</td></tr>
+          <tr><td>«Почати гру» на телефоне только после прокрутки</td><td><code>.start-dock</code> закреплён внизу</td></tr>
+          <tr><td>Названия тем обрезались многоточием</td><td><code>.topic-t</code> переносится, 13 px</td></tr>
+          <tr><td>Значок игрока отдельной кнопкой рядом с полем</td><td><code>.name-ava</code> внутри поля</td></tr>
+          <tr><td>💬 / 🎯 / 🔒 в «Правде или действии»</td><td>SVG <code>.tod-ico</code>, плитки <code>tod-pick-truth</code> и <code>tod-pick-dare</code></td></tr>
+          <tr><td>«Світанок»: коричневатые заливки, слабые вторичные кнопки</td><td>Токены <code>--glow-1/2/3-rgb</code>, белые кнопки и поля с мягкой тенью, <code>--lvl-2-rgb</code> темнее</td></tr>
+        </tbody>
+      </table></div>
       <h2>Что изменилось в ревизии 31.10</h2>
       <div class="ds-table-wrap"><table class="ds-table">
         <thead><tr><th>Было</th><th>Стало</th></tr></thead>

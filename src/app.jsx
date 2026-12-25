@@ -485,13 +485,38 @@ i18nSetLang(readStoredLang());
         };
         // Общая шапка партии (обычная, усложнённая и «Правда или действие»): «Назад» слева; звук, язык и «Меню» справа — тех же размеров, что «Назад» и «Меню» (btn-icon, btn-sm).
         // Кнопки только сообщают о нажатии: что спросить и куда уйти, решает экран (там окно «Поставить на паузу или закончить?»)
+        // Рівень питання: три крапки + підпис (колір не єдина ознака). Стилі — .q-lvl у styles.css
+        const LevelTag = ({ id, name }) => { const n = Math.max(0, DIFFICULTIES.findIndex(d => d.id === id)) + 1; return (<span className="q-lvl"><span className="q-lvl-dots" aria-hidden="true">{[1, 2, 3].map(k => <i key={k} className={k <= n ? 'is-on' : ''}></i>)}</span>{diffLabel(id, name)}</span>); };
+        const questionSize = (text) => { const n = String(text || '').length; return n <= 60 ? 'is-l' : n <= 130 ? 'is-m' : 'is-s'; }; // довше питання — менший кегль, щоб картка не росла
+        // Хід партії: одна смужка, а у «Вечорі» — по сегменту на главу; частка заповнення через transform
+        const GameProgress = ({ index, total, chapters }) => {
+            const from = chapters && chapters.length > 1 ? chapters.map(c => c.from) : [0];
+            const segs = from.map((f, i) => ({ n: Math.max(1, (i + 1 < from.length ? from[i + 1] : total) - f), f }));
+            return (
+                <div className="q-bar w-full max-w-xl mx-auto">
+                    <span className="q-bar-track" aria-hidden="true">{segs.map((g, i) => <i key={i} style={{ flexGrow: g.n }}><b style={{ transform: `scaleX(${Math.max(0, Math.min(1, (index + 1 - g.f) / g.n))})` }}></b></i>)}</span>
+                    <p className="game-count" role="status" aria-label={tf("Вопрос {v0} из {v1}", { v0: index + 1, v1: total })}><b>{index + 1}</b> <span aria-hidden="true">/</span> {total}</p>
+                </div>
+            );
+        };
+        // Закріплена панель старту на телефоні: видно лише тоді, коли основна кнопка поза екраном. Без IntersectionObserver (старі браузери, тести) не показується
+        const StartDock = ({ target, note, label, icon, onPress }) => {
+            const [on, setOn] = useState(false);
+            useEffect(() => {
+                const el = target.current; if (!el || typeof IntersectionObserver !== 'function') return undefined;
+                const io = new IntersectionObserver((ents) => setOn(!ents[ents.length - 1].isIntersecting && ents[ents.length - 1].boundingClientRect.top > 0), { threshold: 0.4 });
+                io.observe(el); return () => io.disconnect();
+            }, [target]);
+            if (!on) return null;
+            return ReactDOM.createPortal(<div className="start-dock" data-fab><p className="start-dock-n">{note}</p><button type="button" onClick={onPress} className="btn-primary">{icon} {label}</button></div>, document.body); // портал: у екрана з анімацією transform «fixed» рахувався б від нього
+        };
         const GameHeader = ({ onBack, onMenu, muted, onMute, lang, onLang, wide }) => (
             <header className={`game-head w-full mx-auto flex items-center justify-between gap-2 py-2 flex-shrink-0 ${wide ? 'max-w-xl lg:max-w-5xl' : 'max-w-xl'}`}>
                 <button type="button" aria-label={tr("Назад")} onClick={onBack} className="btn-icon flex-shrink-0"><Icons.Back /></button>
                 <div className="game-head-r flex items-center gap-1.5 flex-shrink-0">
                     <button type="button" onClick={onMute} aria-label={muted ? tr("Включить звук") : tr("Выключить звук")} aria-pressed={!!muted} className="btn-icon flex-shrink-0">{muted ? <Icons.SoundOff /> : <Icons.SoundOn />}</button>
                     <LangMenu lang={lang} onChange={onLang} />
-                    <button type="button" onClick={onMenu} aria-label={tr("Открыть меню")} className="btn-secondary btn-sm flex-shrink-0"><span>{tr("Меню")}</span><span aria-hidden="true" className="text-lg leading-none">☰</span></button>
+                    <button type="button" onClick={onMenu} aria-label={tr("Открыть меню")} className="btn-secondary btn-sm flex-shrink-0"><span>{tr("Меню")}</span><Icons.Menu /></button>
                 </div>
             </header>
         );
@@ -892,7 +917,7 @@ i18nSetLang(readStoredLang());
         const AskMeLogo = ({ size = "lg", onClick = null }) => {
             if (size === "xs") return ( <div onClick={onClick} className={`inline-flex items-center gap-1.5 select-none ${onClick ? 'cursor-pointer' : ''}`}> <span className="w-2 h-2 rounded-full bg-rose-600"></span> <span className="font-display text-sm font-extrabold uppercase tracking-[0.14em] text-white"> ASK<span className="text-rose-500 ml-0.5">ME</span> </span> </div> );
             if (size === "md") return ( <div onClick={onClick} className={`inline-flex items-center gap-2.5 select-none ${onClick ? 'cursor-pointer' : ''}`}> <div className="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center"> <svg className="w-4 h-4 text-rose-500" viewBox="0 0 24 24" fill="currentColor"> <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/> </svg> </div> <span className="font-display text-3xl font-extrabold uppercase tracking-[0.1em] text-white"> ASK<span className="text-rose-500 ml-1">ME</span> </span> </div> );
-            return ( <div onClick={onClick} className={`inline-flex flex-col items-center select-none ${onClick ? 'cursor-pointer' : ''}`}> <div className="flex items-center gap-3.5"> <div className="w-11 h-11 md:w-12 md:h-12 rounded-xl bg-gradient-to-br from-rose-500 to-rose-700 flex items-center justify-center shadow-[0_8px_28px_rgba(225,29,72,0.4)] pulse-soft"> <svg className="w-5 h-5 md:w-6 md:h-6 text-white" viewBox="0 0 24 24" fill="currentColor"> <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/> </svg> </div> <div className="font-display text-[32px] md:text-5xl font-extrabold tracking-[0.05em] text-white leading-none flex items-center"> <span>ASK</span> <span className="text-rose-500 ml-2">ME</span> </div> </div> </div> );
+            return ( <div onClick={onClick} className={`inline-flex flex-col items-center select-none ${onClick ? 'cursor-pointer' : ''}`}> <div className="flex items-center gap-3.5"> <div className="w-11 h-11 md:w-12 md:h-12 rounded-xl bg-gradient-to-br from-rose-500 to-rose-700 flex items-center justify-center shadow-[0_8px_28px_rgba(225,29,72,0.4)] pulse-soft"> <svg className="w-5 h-5 md:w-6 md:h-6 text-[color:var(--on-fill)]" viewBox="0 0 24 24" fill="currentColor"> <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/> </svg> </div> <div className="font-display text-[32px] md:text-5xl font-extrabold tracking-[0.05em] text-white leading-none flex items-center"> <span>ASK</span> <span className="text-rose-500 ml-2">ME</span> </div> </div> </div> );
         };
 
         // ---- Десктопная версия (от 1024 px): верхняя панель, расширенный подвал и «живые» эффекты; на телефоне и в тестах ничего этого нет ----
@@ -1981,6 +2006,7 @@ i18nSetLang(readStoredLang());
                 logTurnEnd('skip'); SoundFX.warn();
                 commitTurn(currentIndex, { cur: null, answered: ids, skippedBy: ids, skippedAll: true }, gameQuestions);
             };
+            const startRef = useRef(null); // блок старту на головній: за ним стежить закріплена панель (StartDock)
             const GROUP_EMOJIS_SHUFFLED = useMemo(() => { const a = [...GROUP_EMOJIS]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, [profile?.sessionId]);
             useEffect(() => { document.title = tr(SCREEN_TITLES[screen] || 'ASK ME — игра для пар и компаний'); }, [screen, lang]);
             // «Жар» комнаты: свет фона теплеет вместе со сложностью текущего вопроса (только на экране игры)
@@ -3322,7 +3348,7 @@ i18nSetLang(readStoredLang());
                         <div className="flex-1 flex items-center justify-center w-full py-6">
                             <div className="w-full max-w-sm flex flex-col items-center text-center gap-5 mood-screen">
                                 <AskMeLogo size="md" />
-                                <div className="space-y-1.5"><h1 className="font-display text-2xl font-bold text-white">{tr("Какой сегодня вечер?")}</h1><p className="text-sm text-zinc-400 leading-relaxed">{tr("Выберите настроение — первая карточка откроется сразу.")}</p></div>
+                                <div className="space-y-1.5"><h1 className="font-display text-2xl font-bold text-white">{tr("Какой сегодня вечер?")}</h1><p className="text-sm text-zinc-400 leading-relaxed [text-wrap:balance]">{tr("Выберите настроение — первая карточка откроется сразу.")}</p></div>
                                 <div className="seg w-full" role="radiogroup" aria-label={tr("Кто играет")}>
                                     <button type="button" role="radio" aria-checked={aud === 'couple'} onClick={() => { SoundFX.click(); setEveAudience('couple'); }} className={`seg-btn ${aud === 'couple' ? 'is-active' : ''}`}>{tr("Пара")}</button>
                                     <button type="button" role="radio" aria-checked={aud === 'group'} onClick={() => { SoundFX.click(); setEveAudience('group'); }} className={`seg-btn ${aud === 'group' ? 'is-active' : ''}`}>{tr("Компания")}</button>
@@ -3422,14 +3448,14 @@ i18nSetLang(readStoredLang());
                             )}
                             <div className="onb-card w-full max-w-sm flex flex-col items-center text-center gap-7">
                                 <AskMeLogo size="lg" onClick={handleLogoSecretTap} />
-                                <div className="space-y-1.5"><h1 className="font-display text-2xl md:text-3xl font-bold text-white tracking-tight">{tr("Добро пожаловать")}</h1><p className="text-xs text-zinc-400 leading-relaxed">{tr("Создайте новую сессию или введите 8-значный ID, чтобы продолжить сохранённую игру.")}</p></div>
+                                <div className="space-y-2"><h1 className="font-display text-2xl md:text-3xl font-bold text-white tracking-tight">{tr("Добро пожаловать")}</h1><p className="text-sm text-zinc-400 leading-relaxed [text-wrap:balance]">{tr("Создайте новую сессию или введите 8-значный ID, чтобы продолжить сохранённую игру.")}</p></div>
                                 <div className="seg w-full"> <button type="button" onClick={() => { SoundFX.click(); setAuthTab('create'); setRestoreError(''); }} className={`seg-btn ${ authTab === 'create' ? 'is-active' : '' }`} > {tr("Новая игра")} </button> <button type="button" onClick={() => { SoundFX.click(); setAuthTab('restore'); setRestoreError(''); }} className={`seg-btn ${ authTab === 'restore' ? 'is-active' : '' }`} > {tr("Войти по ID")} </button> </div>
                                 {authTab === 'create' ? (
                                     <form noValidate onSubmit={handleSaveProfileNames} className="w-full flex flex-col gap-3 text-left fade-in">{conflictNotice}
                                         {playersForm.map((p, idx) => (
-                                            <div key={p.id} className="flex gap-2 relative">
-                                                <input type="text" placeholder={tf("Игрок {v0}", { v0: idx+1 })} value={p.name} onChange={e => { const v = sanitizeName(e.target.value); setPlayersForm(playersForm.map((pl, i) => i === idx ? {...pl, name: v} : pl)); setPlayersError(''); }} className="flex-1 h-[54px] px-5 rounded-2xl bg-white/[0.04] border border-white/[0.16] text-white outline-none focus:border-rose-500" />
-                                                <button type="button" onClick={() => { setPlayersForm(playersForm.map((pl, i) => i === idx ? {...pl, gender: pl.gender === 'guy' ? 'girl' : 'guy'} : pl)); SoundFX.click(); }} className="btn-icon lg"> {p.gender === 'guy' ? '👨' : '👩'} </button>
+                                            <div key={p.id} className="name-row">
+                                                <input type="text" placeholder={tf("Игрок {v0}", { v0: idx+1 })} value={p.name} onChange={e => { const v = sanitizeName(e.target.value); setPlayersForm(playersForm.map((pl, i) => i === idx ? {...pl, name: v} : pl)); setPlayersError(''); }} className="name-field" />
+                                                <button type="button" onClick={() => { setPlayersForm(playersForm.map((pl, i) => i === idx ? {...pl, gender: pl.gender === 'guy' ? 'girl' : 'guy'} : pl)); SoundFX.click(); }} aria-label={tf("Сменить значок: игрок {v0}", { v0: idx + 1 })} className="name-ava"> {p.gender === 'guy' ? '👨' : '👩'} </button>
                                                 {idx > 1 && <button type="button" onClick={() => setPlayersForm(playersForm.filter((_, i) => i !== idx))} className="btn-badge absolute -left-2 -top-2"><Icons.Close /></button>}
                                             </div>
                                         ))}
@@ -3447,7 +3473,7 @@ i18nSetLang(readStoredLang());
                                         <button type="submit" disabled={isRestoringSession || !restoreIdInput.trim()} className="btn-primary w-full flex items-center justify-center gap-2 mt-2"> {isRestoringSession ? tr("Поиск...") : tr("Восстановить прогресс")} <Icons.Next /> </button>
                                     </form>
                                 )}
-                                {!isStandalonePWA && ( <button type="button" onClick={handleInstallPwaClick} className="btn-accent btn-sm"> <Icons.DownloadApp /> {tr("Скачать на устройство")} </button> )}
+                                {!isStandalonePWA && ( <button type="button" onClick={handleInstallPwaClick} className="btn-text muted gap-1.5"> <Icons.DownloadApp /> {tr("Скачать на устройство")} </button> )}
                                 <button type="button" onClick={() => { SoundFX.click(); setIntroOpen(true); }} className="btn-text muted intro-replay gap-1.5"><Icons.Play /> {introReplayLabel(lang)}</button>
                                 {profile && ( <button type="button" onClick={() => { SoundFX.click(); navigate('menu'); }} className="btn-text muted underline underline-offset-4"> {tr("Вернуться в текущую сессию")} </button> )}
                             </div>
@@ -3937,8 +3963,8 @@ if (screen === 'mode_select') {
                                     <span className="flex flex-wrap gap-1.5 text-xs font-bold text-[color:var(--tint-ember)]"><span className="px-2.5 py-1 rounded-full bg-white/[0.07]">{tr("⏱ Таймер")}</span><span className="px-2.5 py-1 rounded-full bg-white/[0.07]">{tr("🎭 Наказания")}</span></span>
                                 </span>
                             </button>
-                            <button type="button" onClick={() => { SoundFX.click(); navigate('tod_lobby'); }} className="opt-card">
-                                <span aria-hidden="true" className="w-12 h-12 rounded-xl bg-white/[0.07] flex items-center justify-center text-2xl flex-shrink-0 mode-ico text-zinc-200"><Icons.Dice /></span>
+                            <button type="button" onClick={() => { SoundFX.click(); navigate('tod_lobby'); }} className="opt-card opt-orchid">
+                                <span aria-hidden="true" className="w-12 h-12 rounded-xl bg-[rgb(var(--lvl-3-rgb)/0.16)] flex items-center justify-center text-2xl flex-shrink-0 mode-ico text-[color:var(--tint-orchid)]"><Icons.Dice /></span>
                                 <span className="flex-1 min-w-0 flex flex-col gap-1.5">
                                     <span className="font-bold text-sm text-white">{tr("Правда или действие")}</span>
                                     <span className="text-xs text-zinc-300 leading-relaxed">{tr("Правда, действие и позор за пропуск. 18+")}</span>
@@ -4003,7 +4029,7 @@ if (screen === 'mode_select') {
                                 <div className="flex items-center gap-2 flex-shrink-0">
                                     
                                     <button type="button" onClick={() => { SoundFX.click(); navigate('app_menu'); }} aria-label={tr('Открыть меню')} className="btn-secondary btn-sm flex-shrink-0">
-                                        <span>{tr('Меню')}</span><span aria-hidden="true" className="text-lg leading-none">☰</span>
+                                        <span>{tr('Меню')}</span><Icons.Menu />
                                     </button>
                                 </div>
                             </header>}
@@ -4032,7 +4058,7 @@ if (screen === 'mode_select') {
                                     <div className="space-y-4">
                                         <h2 className="text-xs font-bold text-zinc-400">{tr("Сложность")}</h2>
                                         <div className="grid grid-cols-3 gap-2.5">
-                                            {DIFFICULTIES.map(diff => ( <button key={diff.id} onClick={() => toggleDiff(diff.id)} className={`btn-tile ${ selectedDiffs.includes(diff.id) ? diff.classBg : '' }`} >{diffLabel(diff.id, diff.name)}</button> ))}
+                                            {DIFFICULTIES.map(diff => ( <button key={diff.id} type="button" aria-pressed={selectedDiffs.includes(diff.id)} onClick={() => toggleDiff(diff.id)} className={`btn-tile ${ selectedDiffs.includes(diff.id) ? diff.classBg : '' }`} >{diffLabel(diff.id, diff.name)}</button> ))}
                                         </div>
                                     </div>
                                     <div className="space-y-4">
@@ -4040,7 +4066,7 @@ if (screen === 'mode_select') {
                                         <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5">
                                             {CATEGORIES.map(cat => {
                                                 const catActiveCount = stats.activeByCat[cat.id] || 0; const isEmpty = catActiveCount === 0; const isSelected = selectedCats.includes(cat.id) && !isEmpty;
-                                                return ( <button key={cat.id} disabled={isEmpty} onClick={() => toggleCategory(cat.id)} className={`tile ${ isEmpty ? 'opacity-30 border border-white/10 text-zinc-500' : isSelected ? 'topic-pill-active' : 'topic-pill-inactive' }`} > <div className="flex items-center gap-2 min-w-0"><span className="text-base flex-shrink-0 max-[340px]:hidden">{cat.icon}</span><span className="text-[13px] truncate">{catLabel(cat.id, cat.name)}</span></div> <span className={`text-xs font-bold flex-shrink-0 ${isSelected ? 'text-rose-400' : 'text-zinc-500'}`}>{catActiveCount}</span> </button> );
+                                                return ( <button key={cat.id} disabled={isEmpty} aria-pressed={isSelected} onClick={() => toggleCategory(cat.id)} className={`tile topic ${ isEmpty ? 'opacity-30 border border-white/10 text-zinc-500' : isSelected ? 'topic-pill-active' : 'topic-pill-inactive' }`} > <div className="flex items-center gap-2 min-w-0"><span className="text-base flex-shrink-0 max-[340px]:hidden">{cat.icon}</span><span className="topic-t text-[13px]">{catLabel(cat.id, cat.name)}</span></div> <span className="text-xs font-bold flex-shrink-0 topic-n">{catActiveCount}</span> </button> );
                                             })}
                                         </div>
                                     </div>
@@ -4062,7 +4088,7 @@ if (screen === 'mode_select') {
 
                                         {hasSavedGame && profile && ( <button type="button" onClick={() => handleResumeSavedGame()} className="btn-secondary w-full flex items-center justify-center gap-2"><Icons.Resume /> {tr("Продолжить игру")} <span className="text-xs font-semibold text-zinc-400">{tr("· вопрос")} {(profile.savedGame.currentIndex || 0) + 1}</span></button> )}
                                         {hasTodPause && ( <button type="button" onClick={() => todResumePause()} className="btn-secondary w-full flex items-center justify-center gap-2"><Icons.Resume /> {tr("Продолжить игру")} <span className="text-xs font-semibold text-zinc-400">{"· " + tr("Правда или действие")}</span></button> )}
-                                        <div className="flex flex-col">
+                                        <div ref={startRef} className="flex flex-col">
                                             <button type="button" onClick={handleStartClick} disabled={!profile} aria-disabled={!!startBlock && !isAdmin ? 'true' : undefined} aria-describedby={startBlock ? 'start-hint' : undefined} className={`w-full ${profile ? 'btn-primary' : 'btn-secondary opacity-60 cursor-not-allowed'}`} > <Icons.Play /> {!profile ? tr("Введите имена для игры") : hasPaused ? tr("Начать новую игру") : tr("Начать игру")} </button>
                                             <div id="start-hint" aria-live="polite">{startBlock && ( <p key={startErrTick} role={startErrTick ? 'alert' : undefined} className={`inline-error ${startErrTick ? 'shake' : ''}`}><span aria-hidden="true" className="inline-error-i">!</span><span>{startBlock}{isAdmin ? tr(" Тестовый режим доступен и без выбора.") : ''}</span></p> )}</div>
                                             {profile && ( <p className="mt-3.5 text-center text-xs text-zinc-500">{tr("ID сессии:")} <span className="font-semibold text-zinc-300 select-all">{profile.sessionId}</span></p> )}
@@ -4073,6 +4099,9 @@ if (screen === 'mode_select') {
                             </div>
                         </div>
                         <AppFooter wide />
+                        {!desk && profile && (hasSavedGame || hasTodPause
+                            ? <StartDock target={startRef} note={hasSavedGame ? <><b>{(profile.savedGame.currentIndex || 0) + 1}</b> / {profile.savedGame.questionIds.length}</> : tr("Правда или действие")} label={tr("Продолжить игру")} icon={<Icons.Resume />} onPress={() => (hasSavedGame ? handleResumeSavedGame() : todResumePause())} />
+                            : <StartDock target={startRef} note={<><b>{stats.availableActive}</b> {declOfNum(stats.availableActive, ['Вопрос', 'Вопроса', 'Вопросов']).toLowerCase()}</>} label={tr("Начать игру")} icon={<Icons.Play />} onPress={() => { if (startBlock && !isAdmin && startRef.current) startRef.current.scrollIntoView({ block: 'center' }); handleStartClick(); }} />)}
                     </div>
                 );
             }
@@ -4094,21 +4123,21 @@ if (screen === 'mode_select') {
                 const tmUrgent = tm.left <= 5;
                 const tmColor = tm.left <= 5 ? '#f43f5e' : tm.left <= 10 ? '#fbbf24' : '#34d399';
                 const curHidden = !!(db.find(x => x.dbKey === currentQ.dbKey) || {}).hidden; // «скрыт для всех» — берём свежее значение из базы, а не из копии в колоде
-                const progressPercent = Math.min(100, Math.round(((currentIndex + 1) / gameQuestions.length) * 100));
                 const nextQ = gameQuestions[currentIndex + 1], prevQ = currentIndex > 0 ? gameQuestions[currentIndex - 1] : null;
                 const showNextPeek = !!nextQ && (gameMode === 'test' || turnDone);
                 const showPrevPeek = !!prevQ;
+                const lvlN = (id) => Math.max(0, DIFFICULTIES.findIndex(d => d.id === id)) + 1;
                 const peekBody = (q) => {
                     const c = CATEGORIES.find(x => x.id === q.categoryId) || CATEGORIES[0];
                     const t = q.cleanText || q.text.replace(/^№\s*\d+\.\s*/, '');
-                    return ( <><div className="flex items-center gap-2 text-xs font-bold text-zinc-200 mb-6"><span>{c.icon}</span><span>{catLabel(c.id, c.name)}</span></div><div className="peek-text text-[24px] sm:text-[29px] font-medium leading-[1.18] text-white px-2">{t}</div></> );
+                    const d = DIFFICULTIES.find(x => x.id === q.level) || DIFFICULTIES[0];
+                    return ( <><div className="q-meta"><span className="q-topic"><span>{c.icon}</span><span>{catLabel(c.id, c.name)}</span></span><LevelTag id={d.id} name={d.name} /></div><div className="q-mid"><div className={`peek-text q-text ${questionSize(t)}`}>{t}</div></div></> );
                 };
 
                 return (
                     <div className="safe-screen w-full flex flex-col justify-between fade-in relative z-10">
-                        <div className="fixed top-0 left-0 right-0 h-1 bg-white/[0.04] z-30"><div className="h-full bg-rose-600 transition-all duration-300" style={{ width: `${progressPercent}%` }}></div></div>
-
                         <GameHeader onBack={() => { SoundFX.click(); setShowEndGameConfirm(true); }} onMenu={() => { SoundFX.warn(); setShowEndGameConfirm(true); }} muted={isMuted} onMute={toggleMute} lang={lang} onLang={changeLang} />
+                        <GameProgress index={currentIndex} total={gameQuestions.length} chapters={gameMode === 'normal' && evening ? evening.chapters : null} />
                         {((live.room && liveCount > 1) || (isAdmin && gameMode === 'test')) && (
                             <div className="game-subhead w-full max-w-xl mx-auto flex items-center justify-center gap-2 flex-shrink-0">
                                 {live.room && liveCount > 1 && ( <div className="tag" role="status" aria-label={tf("Устройств в игре: {v0}", { v0: liveCount })}><span aria-hidden="true">👥</span> {liveCount}</div> )}
@@ -4120,27 +4149,24 @@ if (screen === 'mode_select') {
                             </div>
                         )}
 
-                        <main className="flex-1 flex flex-col items-center justify-center py-6 pb-28 select-none" style={{ touchAction: 'pan-y' }} onPointerDown={onSwipeStart} onPointerMove={onSwipeMove} onPointerUp={onSwipeEnd} onPointerCancel={onSwipeCancel}>
+                        <main className="flex-1 flex flex-col items-center justify-center pt-7 pb-28 select-none" style={{ touchAction: 'pan-y' }} onPointerDown={onSwipeStart} onPointerMove={onSwipeMove} onPointerUp={onSwipeEnd} onPointerCancel={onSwipeCancel}>
                             <div className="relative w-full max-w-lg lg:max-w-2xl">
                             {desk && <button type="button" onClick={() => { if (!swipeBusy() && swipeAllowed('left')) commitSwipe('left'); else SoundFX.warn(); }} aria-label={tr("Предыдущий вопрос")} title={tr("Предыдущий вопрос")} disabled={currentIndex === 0} className="desk-arrow is-left"><Icons.Back /></button>}
                             {desk && <button type="button" onClick={() => { if (!swipeBusy() && swipeAllowed('right')) commitSwipe('right'); else SoundFX.warn(); }} aria-label={tr("Следующий вопрос")} title={tr("Следующий вопрос")} className="desk-arrow is-right"><Icons.Next /></button>}
-                            <div aria-hidden="true" className="absolute inset-x-9 top-9 bottom-[-26px] rounded-[28px] border border-white/10 bg-[color:var(--stack-far)] pointer-events-none"></div>
-                            <div aria-hidden="true" className="absolute inset-x-5 top-5 bottom-[-14px] rounded-[28px] border border-white/10 bg-[color:var(--stack-near)] pointer-events-none"></div>
-                            {showNextPeek && ( <div ref={peekNextRef} aria-hidden="true" data-peek="next" className="peek-soft absolute inset-0 z-[5] rounded-[28px] border border-white/10 bg-gradient-to-b from-[color:var(--plum-2)] to-[color:var(--plum-1)] px-6 pt-9 pb-6 flex flex-col items-center justify-center text-center pointer-events-none select-none overflow-hidden" style={{ opacity: 0, willChange: 'transform, opacity' }}>{peekBody(nextQ)}</div> )}
-                            {showPrevPeek && ( <div ref={peekPrevRef} aria-hidden="true" data-peek="prev" className="peek-dim absolute inset-0 z-[5] rounded-[28px] border border-white/10 bg-gradient-to-b from-[color:var(--plum-2)] to-[color:var(--plum-1)] px-6 pt-9 pb-6 flex flex-col items-center justify-center text-center pointer-events-none select-none overflow-hidden" style={{ opacity: 0, willChange: 'transform, opacity' }}>{peekBody(prevQ)}</div> )}
+                            <div aria-hidden="true" className="absolute inset-x-9 top-9 bottom-[-26px] rounded-[28px] border border-white/10 bg-[color:var(--stack-far)] q-stack pointer-events-none"></div>
+                            <div aria-hidden="true" className="absolute inset-x-5 top-5 bottom-[-14px] rounded-[28px] border border-white/10 bg-[color:var(--stack-near)] q-stack pointer-events-none"></div>
+                            {showNextPeek && ( <div ref={peekNextRef} aria-hidden="true" data-peek="next" className={`peek-soft q-card is-lvl-${lvlN(nextQ.level)} absolute inset-0 z-[5] rounded-[28px] pointer-events-none select-none overflow-hidden`} style={{ opacity: 0, willChange: 'transform, opacity' }}>{peekBody(nextQ)}</div> )}
+                            {showPrevPeek && ( <div ref={peekPrevRef} aria-hidden="true" data-peek="prev" className={`peek-dim q-card is-lvl-${lvlN(prevQ.level)} absolute inset-0 z-[5] rounded-[28px] pointer-events-none select-none overflow-hidden`} style={{ opacity: 0, willChange: 'transform, opacity' }}>{peekBody(prevQ)}</div> )}
                             <div ref={cardRef} className="relative z-10 w-full" style={{ willChange: 'transform, opacity', touchAction: 'pan-y' }}>
                             <div ref={glowRef} aria-hidden="true" className="swipe-glow" data-side="right" data-ok="yes"><span className="swipe-shine"></span></div>
-                            {swipeHint && ( <div className="absolute -top-11 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full text-xs font-bold bg-white/[0.10] border border-white/[0.16] text-zinc-100 pointer-events-none fade-in">{swipeHint}</div> )}
-                            <div className="game-card relative w-full flex flex-col items-center justify-center rounded-[28px] border border-white/10 bg-gradient-to-b from-[color:var(--plum-2)] to-[color:var(--plum-1)] px-6 pt-7 pb-6 sm:px-8 shadow-[0_32px_64px_-24px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.07)]" style={{ minHeight: 'min(60dvh, 540px)' }} key={currentQ.dbKey + '_' + currentIndex}>
-                                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 h-7 rounded-full bg-[color:var(--plum-2)] border border-white/[0.16] flex items-center gap-2 text-xs font-bold text-zinc-300 whitespace-nowrap">{eveChap ? (<span className="ev-chap"><span className="ev-dots" aria-hidden="true">{Array.from({ length: eveChap.count }, (_, i) => <i key={i} className={i < eveChap.index ? 'is-done' : i === eveChap.index ? 'is-on' : ''}></i>)}</span>{tf("Глава {v0} · {v1}", { v0: eveChap.index + 1, v1: tr(EVE_CH_NAME[eveChap.key] || 'Разговор') })}</span>) : (<>{tr("Вопрос №")} {currentQ.num}</>)} {gameMode === 'test' && currentQ.archived && ( <span className="text-xs px-1.5 rounded bg-white/[0.10] text-zinc-300">{tr("В архиве")}</span> )}</div>
-                                <div className="flex flex-col items-center gap-1.5 mb-6 pt-2">
-                                    
-                                    <div className="flex items-center gap-2 text-xs font-bold text-zinc-200"> <span>{categoryInfo.icon}</span> <span>{catLabel(categoryInfo.id, categoryInfo.name)}</span> <span className="text-zinc-500">•</span> <span className={diffInfo.classText}>{diffLabel(diffInfo.id, diffInfo.name)}</span> </div>
-                                </div>
-
-                                <h2 className="text-[24px] sm:text-[29px] font-medium text-center leading-[1.2] [text-wrap:balance] mb-6 text-white px-2"> {cleanText} </h2>
+                            {swipeHint && ( <div className="absolute -top-11 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full text-xs font-bold bg-[color:var(--pop)] border border-white/[0.16] text-zinc-100 pointer-events-none fade-in">{swipeHint}</div> )}
+                            <div className={`game-card q-card is-lvl-${lvlN(currentQ.level)} relative w-full rounded-[28px]`} key={currentQ.dbKey + '_' + currentIndex}>
+                                <div className="q-pill absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 h-7 rounded-full flex items-center gap-2 text-xs font-bold text-zinc-300 whitespace-nowrap">{eveChap ? (<span className="ev-chap"><span className="ev-dots" aria-hidden="true">{Array.from({ length: eveChap.count }, (_, i) => <i key={i} className={i < eveChap.index ? 'is-done' : i === eveChap.index ? 'is-on' : ''}></i>)}</span>{tf("Глава {v0} · {v1}", { v0: eveChap.index + 1, v1: tr(EVE_CH_NAME[eveChap.key] || 'Разговор') })}</span>) : (<>{tr("Вопрос №")} {currentQ.num}</>)} {gameMode === 'test' && currentQ.archived && ( <span className="text-xs px-1.5 rounded bg-white/[0.10] text-zinc-300">{tr("В архиве")}</span> )}</div>
+                                <div className="q-meta"><span className="q-topic"><span aria-hidden="true">{categoryInfo.icon}</span><span>{catLabel(categoryInfo.id, categoryInfo.name)}</span></span><LevelTag id={diffInfo.id} name={diffInfo.name} /></div>
+                                <div className="q-mid">
+                                <h2 className={`text-[24px] q-text ${questionSize(cleanText)}`}>{cleanText}</h2>
                                 {gameMode === 'normal' && (turnDone ? (
-                                    <div className="mb-7 flex flex-col items-center gap-2 fade-in">
+                                    <div className="q-turn flex flex-col items-center gap-2 fade-in">
                                         {turnSkipped ? (
                                             <div className="tag lg tag-warn"><span aria-hidden="true">↷</span> {tr("Вопрос пропущен")}</div>
                                         ) : (
@@ -4149,8 +4175,8 @@ if (screen === 'mode_select') {
                                         {!turnSkipped && skippedNames && <span className="text-xs text-amber-200/80 text-center px-4">{tr("Пропустили:")} {skippedNames}</span>}
                                     </div>
                                 ) : assignedPlayerName ? (
-                                    <div className="mb-7 flex flex-col items-center gap-2 fade-in">
-                                        <div key={`${currentIndex}:${turnEntry && turnEntry.cur}`} className="tag lg tag-rose turn-tag"><span aria-hidden="true" className="turn-dot"></span>{tr("Отвечает:")} <span className="turn-name">{assignedPlayerName}</span></div>
+                                    <div className="q-turn flex flex-col items-center gap-2 fade-in">
+                                        <div key={`${currentIndex}:${turnEntry && turnEntry.cur}`} className="tag lg tag-rose turn-tag"><span aria-hidden="true" className="turn-dot turn-ava" data-ava={turnPlayer.gender === 'guy' ? '👨' : '👩'}></span>{tr("Отвечает:")} <span className="turn-name">{assignedPlayerName}</span></div>
                                         {skippedNames && <span className="text-xs text-amber-200/80 text-center px-4">{tr("Пропустили:")} {skippedNames}</span>}
                                         {timerKey && tm.key === timerKey && timerDismissKey === timerKey && (
                                             <div className="w-56 mt-2 flex flex-col items-center gap-1" role="timer">
@@ -4160,22 +4186,24 @@ if (screen === 'mode_select') {
                                         )}
                                     </div>
                                 ) : null)}
-                                <div className="grid grid-cols-2 gap-3 w-full max-w-sm">
-                                    <button onClick={() => triggerAI('situation')} className="btn-secondary flex items-center justify-center gap-2"> <span className="text-rose-400"><Icons.Sparkles /></span> {tr("Ситуация")} </button>
-                                    <button onClick={() => triggerAI('psych')} className="btn-accent flex items-center justify-center gap-2"> <Icons.Bulb /> {tr("Совет")} </button>
+                                </div>
+                                <div className="q-acts">
+                                <div className="q-help">
+                                    <button type="button" onClick={() => triggerAI('situation')} className="btn-secondary"> <Icons.Sparkles /> {tr("Ситуация")} </button>
+                                    <button type="button" onClick={() => triggerAI('psych')} className="btn-secondary"> <Icons.Bulb /> {tr("Совет")} </button>
                                 </div>
                                 {gameMode === 'normal' && turnEntry && turnEntry.cur && !turnDone && (
-                                    <button type="button" onClick={() => { SoundFX.click(); setShowSkipPopup(true); }} className="btn-ghost mt-3 w-full max-w-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg> {tr("Пропустить вопрос")}</button>
+                                    <button type="button" onClick={() => { SoundFX.click(); setShowSkipPopup(true); }} className="btn-ghost skip-btn w-full"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg> {tr("Пропустить вопрос")}</button>
                                 )}
                                 {gameMode === 'normal' && turnEntry && turnEntry.cur && !turnDone && <p className="skip-note">{tr("Можно пропустить. Объяснять не нужно.")}</p>}
                                 {canRescue && <button type="button" onClick={rescueEvening} className="rescue-btn"><Icons.Buoy /> <span>{tr("Стало тяжело? Спасти вечер")}</span></button>}
-                                {currentIndex === 0 && ( <p className="mt-6 text-xs text-zinc-500 text-center">{tr("Листайте карточки свайпами или кнопками")}</p> )}
+                                {currentIndex === 0 && ( <p className="skip-note">{tr("Листайте карточки свайпами или кнопками")}</p> )}
+                                </div>
                             </div></div></div>
-                            <p className="game-count" role="status" aria-label={tf("Вопрос {v0} из {v1}", { v0: currentIndex + 1, v1: gameQuestions.length })}>{currentIndex + 1} <span aria-hidden="true">/</span> {gameQuestions.length}</p>
                         </main>
 
                         <div className="fixed bottom-0 left-0 right-0 p-4 sm:p-6 z-20 bg-gradient-to-t from-[color:var(--night)] via-[color:var(--night)]/90 to-transparent" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
-                            <div className="max-w-lg mx-auto grid grid-cols-2 gap-3.5">
+                            <div className="max-w-lg mx-auto grid grid-cols-[2fr_3fr] gap-3">
                                 <button onClick={() => pressSwipeBtn('left')} disabled={currentIndex === 0} className="btn-secondary w-full flex items-center justify-center gap-2"><Icons.Back /> {tr("Назад")}</button>
                                 <button onClick={() => pressSwipeBtn('right')} className="btn-primary w-full flex items-center justify-center gap-2">{(currentIndex === gameQuestions.length - 1 && turnDone) ? (gameMode === 'test' ? tr("В меню") : tr("Итоги")) : tr("Далее")} <Icons.Next /></button>
                             </div>
