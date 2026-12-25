@@ -13,7 +13,8 @@ const share=(lo,hi,level,reps=300)=>{let hit=0,tot=0;for(let r=0;r<reps;r++){con
 const deepStart=share(0,3,'Глубокие'), deepMid=share(10,13,'Глубокие'), deepEnd=share(20,23,'Глубокие'), easyStart=share(0,3,'Простые'), easyMid=share(10,13,'Простые');
 t('глубокие вопросы: в начале '+(deepStart*100).toFixed(0)+'% → к середине '+(deepMid*100).toFixed(0)+'% → к концу акта '+(deepEnd*100).toFixed(0)+'%',deepMid>deepStart*3&&deepMid>deepEnd*3);
 t('лёгкие вопросы: больше в начале ('+(easyStart*100).toFixed(0)+'%), чем в середине ('+(easyMid*100).toFixed(0)+'%)',easyStart>easyMid*1.6);
-const sharpMid=(()=>{let h=0,tt=0;for(let r=0;r<300;r++){const d=f.buildDeck(pool);for(let i=10;i<=13;i++){tt++;if(d[i].categoryId==='intimacy')h++;}}return h/tt;})(), sharpStart=(()=>{let h=0,tt=0;for(let r=0;r<300;r++){const d=f.buildDeck(pool);for(let i=0;i<=3;i++){tt++;if(d[i].categoryId==='intimacy')h++;}}return h/tt;})();
+// 1500 колод: частка теми мала (~6% → 13%), і на 300 колодах перевірка випадково падала приблизно раз на 170 запусків
+const [sharpStart,sharpMid]=(()=>{const R=1500;let a=0,b=0;for(let r=0;r<R;r++){const d=f.buildDeck(pool);for(let i=0;i<4;i++){if(d[i].categoryId==='intimacy')a++;if(d[10+i].categoryId==='intimacy')b++;}}return [a/(R*4),b/(R*4)];})();
 t('«острая» тема (Интим) тоже чаще ближе к середине ('+(sharpStart*100).toFixed(1)+'% → '+(sharpMid*100).toFixed(1)+'%)',sharpMid>sharpStart*1.5);
 t('цикл повторяется: во втором «акте» (вопросы 34–37) глубоких снова больше, чем в его начале (24–27)',(()=>{let a=0,b=0,tt=0;for(let r=0;r<300;r++){const d=f.buildDeck(pool);for(let i=0;i<4;i++){tt++;if(d[24+i].level==='Глубокие')a++;if(d[34+i].level==='Глубокие')b++;}}return b>a*2.5;})());
 const one=Array.from({length:10},(_,i)=>({id:'o'+i,categoryId:'family',level:'Простые'})); t('одна тема в пуле: вернуть все вопросы (серия неизбежна)',f.buildDeck(one).length===10);
