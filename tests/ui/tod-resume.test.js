@@ -40,8 +40,10 @@ const startTod = async (E) => { await press(E, 'Начать игру', 600); if
     T('A перезагрузил страницу посреди хода на #/tod/play: та же карточка, тот же игрок', back && cardText(A) === c0 && heading(A) === h0 && st().seq === seq0);
     T('перезагрузка не показывает предупреждение 18+ повторно', !adult(A));
     await sleep(600); await press(A, 'Ответил(а)', 700); await press(A, 'Правда', 900);
+    // B узнаёт о ходе опросом раз в LIVE_POLL_MS (1 с), поэтому ждём его, а не фиксированную паузу короче опроса
+    const synced = await waitFor(() => !!cardText(A) && cardText(B) === cardText(A), 5000);
     const s1 = st();
-    T('после перезагрузки следующая выдача — по порядку колоды, а не повтор', cardText(A) !== c0 && s1.cur.truth.i === 2 && s1.cur.truth.round === 0 && cardText(B) === cardText(A));
+    T('после перезагрузки следующая выдача — по порядку колоды, а не повтор', synced && cardText(A) !== c0 && s1.cur.truth.i === 2 && s1.cur.truth.round === 0);
     await sleep(600); await press(A, 'Меню', 400); await press(A, 'Выйти', 900);
     await waitFor(() => onResults(B), 6000);
     const t0 = table(A);
