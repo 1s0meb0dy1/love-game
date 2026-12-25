@@ -104,6 +104,17 @@ const play = async (A, tone = 'Мягкий') => { await A.toLobby(); const b = 
     await A.press('Правда', 450); await A.sleep(550); await A.press('Пропустить', 450);
     T('имя со скобками в реплике выводится как есть, без повторной подстановки', (A.banter() || '').includes(tricky.replace(/[<>]/g, '')) && !A.D.querySelector('.tod-banter b'));
     done(A);
+
+    // імʼя випадкового гравця: у картці {игрок} стає іменем іншого гравця, в архіві та в лобі замість нього «Имя»
+    const slotDb = { td_t1: { id: 'td_t1', type: 'truth', difficulty: 'easy', text: 'Правда: что ты ел?', isActive: true }, td_s1: { id: 'td_s1', type: 'dare', difficulty: 'easy', text: 'Обними игрока {игрок}', isActive: true } };
+    A = await boot({ seed: slotDb }); await A.toLobby(); await A.tap(A.D.querySelector('.tod-face-dare'));
+    T('лобби: в примере карточки вместо подстановки стоит «Имя»', A.text().includes('Обними игрока «Имя»') && !/[{}]/.test(A.D.querySelector('.tod-fan').textContent));
+    await A.startGame();
+    await A.press('Действие', 450); await A.sleep(550); await A.tap(A.btns().find(b => b.textContent.includes('Легко') && b.className.includes('tod-lvl')), 450);
+    T('в партии {игрок} заменён именем другого игрока, а не того, кто ходит', A.heading() === 'Ход игрока: Макс' && A.cardBody() === 'Обними игрока Аня');
+    await A.sleep(550); await A.press('Выполнено', 450); await A.sleep(550); await A.press('Действие', 450); await A.sleep(550); await A.tap(A.btns().find(b => b.textContent.includes('Легко') && b.className.includes('tod-lvl')), 450);
+    T('у следующего игрока та же карточка называет другого', A.heading() === 'Ход игрока: Аня' && A.cardBody() === 'Обними игрока Макс');
+    done(A);
   } catch (e) { T('сценарий выполнился без исключений: ' + (e && e.stack), false); }
   console.log(res.join('\n')); console.log('--- captured runtime errors: ' + errs.length); errs.slice(0, 5).forEach(e => console.log(e));
   process.exit(res.some(l => l.startsWith('FAIL')) || errs.length ? 1 : 0);

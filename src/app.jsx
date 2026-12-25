@@ -13,6 +13,7 @@ import { createSessionTasks, createSessionStore, createLiveWriter, mergeTurnHist
 import { t as tr, tf, setLang as i18nSetLang, getLang, catName as catLabel, diffName as diffLabel, audienceLabel, AUDIENCE_LABELS, CATEGORY_UK, DIFFICULTY_UK, SUPPORTED_LANGS, DEFAULT_LANG, LANG_STORAGE_KEY, detectLang, pickText, dateLocale } from './i18n.js';
 import { TOD_STARTER } from './content/tod-cards.js';
 import { todCleanList, todCleanCard, todCardText } from './tod/model.js';
+import { todFillCard, todPlainCard } from './tod/target.js';
 import { todLoadCards, todSaveCard, todSeedStarter, todActive, todReadCache, todWriteCache, todFillLangs } from './tod/cards.js';
 import { todMineRead, todMineWrite, todMineAdd, todMineRemove, todIsMine } from './tod/mine.js';
 import { todPauseRead, todPauseWrite, todPauseClear } from './tod/pause.js';
@@ -2375,14 +2376,14 @@ i18nSetLang(readStoredLang());
             const todCardOf = (id) => todCardsRef.current.find(x => x.id === id) || (todIsMine(id) ? todMineRef.current.find(x => x.id === id) : undefined) || todExtraRef.current[id]; // null в todExtra — карточки нет в базе
             const todLevelOf = (id) => { const c = todCardOf(id); return c ? c.difficulty : null; };
             // текст карточки: строка; undefined — ещё запрашиваем; null — карточки нет
-            const todTextOf = (id) => { const c = todCardOf(id); if (c) return todCardText(c, lang); return todIsMine(id) ? tr('Карточка другого игрока: её прочитает автор') : c; };
+            const todTextOf = (id) => { const c = todCardOf(id); if (c) return todFillCard(todCardText(c, lang), todGame, id, tr('«Имя»')); return todIsMine(id) ? tr('Карточка другого игрока: её прочитает автор') : c; };
             // карточки партии: база плюс (по переключателю в лобби) свои карточки этого устройства
             const todPool = () => (todCfg.mine ? [...todCards, ...todMine] : todCards);
             const todCheckDeck = todBuildDeck(todPool(), { hard: todCfg.hard, seed: 'check' });
             const todDeckInfo = { truth: todCheckDeck.pools.truth.length, dare: ['dare.easy', 'dare.medium', 'dare.hard'].reduce((n, k) => n + todCheckDeck.pools[k].length, 0) };
             const todPickIdx = (n) => { const a = new Uint32Array(1); try { crypto.getRandomValues(a); } catch (e) { a[0] = Date.now(); } return a[0] % Math.max(n, 1); };
             // пример текста для оборота карточек в лобби: случайная включённая карточка из базы (жёсткие — только при включённых «Жёстких 18+»)
-            const todPeek = (type) => { const pool = todCards.filter(c => c.type === type && c.isActive === true && (todCfg.hard || c.difficulty !== 'hard')); return pool.length ? todCardText(pool[todPickIdx(pool.length)], lang) : ''; };
+            const todPeek = (type) => { const pool = todCards.filter(c => c.type === type && c.isActive === true && (todCfg.hard || c.difficulty !== 'hard')); return pool.length ? todPlainCard(todCardText(pool[todPickIdx(pool.length)], lang), tr('«Имя»')) : ''; };
             const todMineAddCard = (draft) => {
                 const r = todMineAdd(todMineRef.current, draft);
                 if (!r.ok) return r.reason === 'full' ? tr('Слишком много своих карточек: удалите ненужные') : r.reason === 'dup' ? tr('Такая карточка у вас уже есть') : tr('Введите текст карточки');
