@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { cspPlugin } from './scripts/csp.mjs';
 
 // Для GitHub Pages проект живёт по адресу /love-game/. Для другого хостинга: VITE_BASE=/ npm run build
 const base = process.env.VITE_BASE || '/love-game/';
@@ -9,6 +10,7 @@ export default defineConfig({
   base,
   plugins: [
     react(),
+    cspPlugin(),
     VitePWA({
       registerType: 'prompt', // новую версию ставит src/main.jsx — не посреди партии (иначе страница перезагружается и игра обрывается)
       includeAssets: ['icons/favicon.png', 'icons/apple-touch-icon.png'],
