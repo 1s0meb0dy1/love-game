@@ -841,6 +841,7 @@ export const EN = {
   "Ошибка: {v0}": "Error: {v0}",
   "Код {v0}": "Code {v0}",
   "Не удалось: {v0}": "Couldn’t: {v0}",
+  "Сменить значок: игрок {v0}": "Change icon: player {v0}",
   "Игрок {v0}": "Player {v0}",
   "Максимум —": "Max —",
   "игроков": "players",

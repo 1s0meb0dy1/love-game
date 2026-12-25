@@ -288,6 +288,13 @@ const todTx = (ui, s) => (ui && typeof ui.tr === 'function' ? ui.tr(s) : tr(s));
 const todIcon = (p) => (p && p.gender === 'girl' ? '👩' : '👨');
 
 // аватар игрока: значок по полу на цветной подложке (оттенок зависит от номера в очереди)
+// власні значки «Правди», «Дії» та замка (без емодзі: на різних телефонах вони виглядають по-різному)
+const TOD_ICO = {
+  truth: <><path d="M4 6.8A2.8 2.8 0 0 1 6.8 4h10.4A2.8 2.8 0 0 1 20 6.8v6.9a2.8 2.8 0 0 1-2.8 2.8H12l-4.6 3.7v-3.7h-.6A2.8 2.8 0 0 1 4 13.7z" /><path d="M12 13.3l-2.7-2.6a1.7 1.7 0 0 1 2.4-2.4l.3.3.3-.3a1.7 1.7 0 0 1 2.4 2.4z" fill="currentColor" stroke="none" /></>,
+  dare: <path d="M13.2 3 5.4 13.2h5.4L9.9 21l8.7-11.1h-5.7z" fill="currentColor" fillOpacity="0.22" />,
+  lock: <><rect x="5" y="10.5" width="14" height="9.5" rx="2.6" /><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5M12 14.4v2" /></>,
+};
+const TodIco = ({ k }) => <svg className="tod-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TOD_ICO[k]}</svg>;
 const TodAvatar = ({ p, i, big }) => <span aria-hidden="true" className={`tod-avatar ${big ? 'tod-avatar-lg' : ''}`} style={{ '--h': TOD_HUES[i % TOD_HUES.length] }}>{todIcon(p)}</span>;
 
 // три точки серии «Правда подряд»: закрашено столько, сколько правд подряд выбрал игрок; locked — серия исчерпана
@@ -399,8 +406,8 @@ export const TodLobby = ({ ui, players, cfg, setCfg, deviceCount, block, onStart
         {banner}
         <section className="tod-hero" aria-label={todTx(ui, 'Правда или действие')}>
           <div className="tod-fan">
-            {face('truth', '💬', todTx(ui, 'Правда'), todTx(ui, 'Нажми — пример'))}
-            {face('dare', '🎯', todTx(ui, 'Действие'), todTx(ui, 'Нажми — пример'))}
+            {face('truth', <TodIco k="truth" />, todTx(ui, 'Правда'), todTx(ui, 'Нажми — пример'))}
+            {face('dare', <TodIco k="dare" />, todTx(ui, 'Действие'), todTx(ui, 'Нажми — пример'))}
           </div>
           <p className="tod-hero-title">{todTx(ui, 'Выбирай. Рискуй. Не пропускай.')}</p>
           {di && <p className="tod-hero-meta">{tf("В колоде: {v0} правд · {v1} действий", { v0: di.truth, v1: di.dare })}</p>}
@@ -409,7 +416,7 @@ export const TodLobby = ({ ui, players, cfg, setCfg, deviceCount, block, onStart
           <h2 className="text-sm font-bold text-zinc-300">{todTx(ui, 'Правила')}</h2>
           <ul className="tod-rules">
             <li className="tod-rule tod-rule-lock">
-              <span className="tod-rule-ico"><span className="tod-lockdemo" aria-hidden="true"><i></i><i></i><i></i><b>🔒</b></span></span>
+              <span className="tod-rule-ico"><span className="tod-lockdemo" aria-hidden="true"><i></i><i></i><i></i><b><TodIco k="lock" /></b></span></span>
               <span className="flex flex-col gap-0.5 min-w-0"><span className="text-sm font-bold text-white">{tf("«Правда» — не больше {v0} раз подряд", { v0: TOD_TRUTH_LIMIT })}</span><span className="ui-hint">{todTx(ui, 'После третьей правды подряд следующий ход — только «Действие». Так интереснее!')}</span></span>
             </li>
             <li className="tod-rule">
@@ -505,17 +512,17 @@ export const TodGame = ({ ui, state, banter, cardText, levelAvail, onAction, onE
     </ul>
   );
   const chooseEl = st.phase === 'choose' && (
-    <div className="tod-choose">
+    <div className="tod-choose is-pick">
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={pickTruth} aria-disabled={locked ? 'true' : undefined} className={`opt-card opt-brand tod-pick tod-pick-truth ${locked ? 'is-locked' : ''} ${shake ? 'tod-nope' : ''}`} key={'t' + shake}>
-          <span aria-hidden="true" className="tod-pick-ico">{locked ? '🔒' : '💬'}</span>
-          <span className="font-bold text-white text-lg">{todTx(ui, 'Правда')}</span>
+        <button type="button" onClick={pickTruth} aria-disabled={locked ? 'true' : undefined} className={`opt-card tod-pick tod-pick-truth ${locked ? 'is-locked' : ''} ${shake ? 'tod-nope' : ''}`} key={'t' + shake}>
+          <span aria-hidden="true" className="tod-pick-ico"><TodIco k={locked ? 'lock' : 'truth'} /></span>
+          <span className="tod-pick-name">{todTx(ui, 'Правда')}</span>
           <span className="tod-pick-sub">{locked ? todTx(ui, 'Закрыта: три раза подряд') : todTx(ui, 'Ответь честно')}</span>
           <span className="tod-pick-foot"><TodPips run={run} locked={locked} /></span>
         </button>
-        <button type="button" onClick={() => act({ t: 'choose', type: 'dare' })} className={`opt-card opt-ember tod-pick tod-pick-dare ${locked ? 'tod-attn' : ''}`}>
-          <span aria-hidden="true" className="tod-pick-ico">🎯</span>
-          <span className="font-bold text-white text-lg">{todTx(ui, 'Действие')}</span>
+        <button type="button" onClick={() => act({ t: 'choose', type: 'dare' })} className={`opt-card tod-pick tod-pick-dare ${locked ? 'tod-attn' : ''}`}>
+          <span aria-hidden="true" className="tod-pick-ico"><TodIco k="dare" /></span>
+          <span className="tod-pick-name">{todTx(ui, 'Действие')}</span>
           <span className="tod-pick-sub">{locked ? todTx(ui, 'Теперь только оно') : todTx(ui, 'Выполни задание')}</span>
           <span className="tod-pick-foot" aria-hidden="true"></span>
         </button>
@@ -541,7 +548,7 @@ export const TodGame = ({ ui, state, banter, cardText, levelAvail, onAction, onE
       <div key={st.card.id + ':' + st.seq} className={`tod-flip-in tod-card tod-card-${st.card.lv} rounded-[24px] border border-white/10 bg-white/[0.05] flex flex-col`}>
         <div className="tod-card-turn"><TodAvatar p={me} i={st.turn} />{turnTitle}</div>
         <span className={`tod-lvl tod-lvl-${st.card.lv}`}><TodDots lv={st.card.lv} /><span>{todTx(ui, st.card.pool === 'truth' ? tr("Правда") : tr("Действие"))} · {todTx(ui, TOD_LEVEL_WORD[st.card.lv])}</span></span>
-        <p className="text-xl leading-snug text-white break-words">{text === null ? todTx(ui, 'Карточка недоступна') : text === undefined ? todTx(ui, 'Загружаем карточку…') : text}</p>
+        <p className="break-words">{text === null ? todTx(ui, 'Карточка недоступна') : text === undefined ? todTx(ui, 'Загружаем карточку…') : text}</p>
       </div>
     </div>
   );
